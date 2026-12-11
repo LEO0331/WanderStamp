@@ -52,6 +52,7 @@ void main() {
             giftFromName: any(named: 'giftFromName'),
             giftMessage: any(named: 'giftMessage'),
             campaign: any(named: 'campaign'),
+            operationId: any(named: 'operationId'),
           ),
         ).thenAnswer((_) async => 'new-doc-id');
 
@@ -90,6 +91,7 @@ void main() {
             giftFromName: null,
             giftMessage: null,
             campaign: null,
+            operationId: any(named: 'operationId'),
           ),
         ).called(1);
         expect(find.byType(SuccessDialog), findsOneWidget);

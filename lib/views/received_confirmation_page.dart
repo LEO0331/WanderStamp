@@ -25,6 +25,7 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
   bool _isSuccess = false;
   bool _isSendingFeedback = false;
   String? _feedbackToken;
+  (String, String, bool)? _feedbackAttempt;
   String? _error;
   String _reaction = "❤️";
   bool _showOnWall = false;
@@ -66,7 +67,8 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
     });
 
     try {
-      final feedbackToken = await PublicFirebaseService().confirmPostcard(token);
+      final feedbackToken = await PublicFirebaseService().confirmPostcard(token)
+          .timeout(const Duration(seconds: 30));
       if (!mounted) return;
       HapticFeedback.heavyImpact();
       _receiptController.clear();
@@ -78,7 +80,7 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
       if (mounted) {
         setState(() {
           _error =
-              "Could not confirm arrival. Check the link or ask the sender.";
+              "Could not confirm arrival. Retry the same link or ask the sender.";
         });
       }
     } finally {
@@ -89,17 +91,25 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
   Future<void> _submitFeedback() async {
     final token = _feedbackToken;
     if (token == null || _isSendingFeedback) return;
+    final attempt = _feedbackAttempt ??= (
+      _reaction,
+      _messageController.text.trim(),
+      _showOnWall,
+    );
     setState(() => _isSendingFeedback = true);
 
     try {
       await PublicFirebaseService().updateReceiptFeedback(
         token,
-        reaction: _reaction,
-        message: _messageController.text.trim(),
-        showOnWall: _showOnWall,
-      );
+        reaction: attempt.$1,
+        message: attempt.$2,
+        showOnWall: attempt.$3,
+      ).timeout(const Duration(seconds: 30));
       if (!mounted) return;
-      setState(() => _feedbackToken = null);
+      setState(() {
+        _feedbackToken = null;
+        _feedbackAttempt = null;
+      });
       _messageController.clear();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Feedback submitted. Thank you!")),
@@ -107,7 +117,7 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not submit feedback. Try again.")),
+        const SnackBar(content: Text("Could not submit feedback. Retry the same feedback.")),
       );
     } finally {
       if (mounted) setState(() => _isSendingFeedback = false);
@@ -253,13 +263,14 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
                           child: Text("🌟 Inspired"),
                         ),
                       ],
-                      onChanged: (val) {
+                      onChanged: _feedbackAttempt != null ? null : (val) {
                         if (val != null) setState(() => _reaction = val);
                       },
                     ),
                     const SizedBox(height: 12),
                     TextField(
                       controller: _messageController,
+                      readOnly: _feedbackAttempt != null,
                       maxLines: 2,
                       maxLength: 500,
                       decoration: const InputDecoration(
@@ -272,7 +283,7 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
                       children: [
                         Checkbox(
                           value: _showOnWall,
-                          onChanged: (v) =>
+                          onChanged: _feedbackAttempt != null ? null : (v) =>
                               setState(() => _showOnWall = v ?? false),
                         ),
                         const Expanded(
@@ -299,6 +310,7 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
                       setState(() {
                         _isSuccess = false;
                         _feedbackToken = null;
+                        _feedbackAttempt = null;
                         _error = null;
                         _reaction = "❤️";
                         _showOnWall = false;

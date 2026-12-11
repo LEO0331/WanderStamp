@@ -17,7 +17,7 @@ class SuccessDialog extends StatelessWidget {
     final isHttp = base.scheme == 'http' || base.scheme == 'https';
     final trackingRoute = Uri(
       path: '/track',
-      queryParameters: {'code': 'W-$shortId'},
+      queryParameters: {'code': docId},
     );
     final deepLink = isHttp
         ? "${base.origin}${base.path}#$trackingRoute"
@@ -47,7 +47,7 @@ class SuccessDialog extends StatelessWidget {
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
                 ),
                 const SizedBox(height: 15),
-                const Text("Your Unique Tracker ID:"),
+                const Text("Your Tracking Code:"),
                 const SizedBox(height: 8),
 
                 // 顯示四位序號的深色區塊

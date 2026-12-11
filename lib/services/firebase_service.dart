@@ -50,6 +50,7 @@ class FirebaseService {
     String? giftFromName,
     String? giftMessage,
     String? campaign,
+    String? operationId,
   }) async {
     final result = await _call('submitPostcard', {
       'name': name,
@@ -59,6 +60,7 @@ class FirebaseService {
       'giftFromName': giftFromName,
       'giftMessage': giftMessage,
       'campaign': campaign,
+      'operationId': ?operationId,
     });
     return (result as Map)['publicId'] as String;
   }
@@ -66,8 +68,203 @@ class FirebaseService {
   Stream<List<PublicPostcard>> getPublicPostcards() => _db
       .collection('postcardTracking')
       .orderBy('requestDate', descending: true)
+      .limit(100)
       .snapshots()
       .map((snapshot) => snapshot.docs.map(PublicPostcard.fromFirestore).toList());
+
+  Stream<List<PublicPostcard>> lookupPublicPostcards(String input) {
+    final query = input.trim();
+    final collection = _db.collection('postcardTracking');
+    if (!RegExp(r'^[A-Za-z0-9_-]{1,128}
+
+  Stream<List<PrivatePostcard>> getAdminPostcards() => _db
+      .collection('postcards')
+      .orderBy('requestDate', descending: true)
+      .snapshots()
+      .map((snapshot) => snapshot.docs.map(PrivatePostcard.fromFirestore).toList());
+
+  Future<void> deletePostcard(String id) async {
+    await _call('managePostcard', {'id': id, 'action': 'delete'});
+  }
+
+  Future<void> updateStatusWithLocation(
+    String id,
+    String newStatus, {
+    double? lat,
+    double? lng,
+    String? city,
+  }) async {
+    await _call('managePostcard', {
+      'id': id,
+      'action': 'status',
+      'status': newStatus,
+      'lat': ?lat,
+      'lng': ?lng,
+      'city': ?city,
+    });
+  }
+
+  Future<void> updateStatus(String id, String newStatus) =>
+      updateStatusWithLocation(id, newStatus);
+
+  Future<void> updateJourneyProgress(
+    String id, {
+    String? stage,
+    String? travelerNote,
+    String? travelerPhotoUrl,
+    int? etaDays,
+  }) async {
+    if (stage == null &&
+        travelerNote == null &&
+        travelerPhotoUrl == null &&
+        etaDays == null) {
+      return;
+    }
+
+    await _call('managePostcard', {
+      'id': id,
+      'action': 'progress',
+      'stage': ?stage,
+      'travelerNote': ?travelerNote,
+      'travelerPhotoUrl': ?travelerPhotoUrl,
+      'etaDays': ?etaDays,
+    });
+  }
+
+  Future<String> confirmPostcard(String token) async {
+    final result = await _call('confirmPostcard', {'token': token, 'recover': true});
+    return (result as Map)['feedbackToken'] as String;
+  }
+
+  Future<void> updateReceiptFeedback(
+    String token, {
+    required String reaction,
+    required String message,
+    required bool showOnWall,
+  }) async {
+    await _call('submitPostcardFeedback', {
+      'token': token,
+      'reaction': reaction,
+      'message': message,
+      'showOnWall': showOnWall,
+      'recover': true,
+    });
+  }
+
+  Future<Map<String, int>> getTopicStats() async {
+    final snapshot = await _db
+        .collection('postcardTracking')
+        .orderBy('requestDate', descending: true)
+        .limit(100)
+        .get();
+    final result = <String, int>{};
+    for (final doc in snapshot.docs) {
+      final topic = PublicPostcard.fromFirestore(doc).topic;
+      result[topic] = (result[topic] ?? 0) + 1;
+    }
+    return result;
+  }
+}
+).hasMatch(query)) {
+      return Stream.value([]);
+    }
+    final code = query.toUpperCase().replaceFirst(RegExp(r'^W-'), '');
+    if (RegExp(r'^[A-Z0-9]{1,4}
+
+  Stream<List<PrivatePostcard>> getAdminPostcards() => _db
+      .collection('postcards')
+      .orderBy('requestDate', descending: true)
+      .snapshots()
+      .map((snapshot) => snapshot.docs.map(PrivatePostcard.fromFirestore).toList());
+
+  Future<void> deletePostcard(String id) async {
+    await _call('managePostcard', {'id': id, 'action': 'delete'});
+  }
+
+  Future<void> updateStatusWithLocation(
+    String id,
+    String newStatus, {
+    double? lat,
+    double? lng,
+    String? city,
+  }) async {
+    await _call('managePostcard', {
+      'id': id,
+      'action': 'status',
+      'status': newStatus,
+      'lat': ?lat,
+      'lng': ?lng,
+      'city': ?city,
+    });
+  }
+
+  Future<void> updateStatus(String id, String newStatus) =>
+      updateStatusWithLocation(id, newStatus);
+
+  Future<void> updateJourneyProgress(
+    String id, {
+    String? stage,
+    String? travelerNote,
+    String? travelerPhotoUrl,
+    int? etaDays,
+  }) async {
+    if (stage == null &&
+        travelerNote == null &&
+        travelerPhotoUrl == null &&
+        etaDays == null) {
+      return;
+    }
+
+    await _call('managePostcard', {
+      'id': id,
+      'action': 'progress',
+      'stage': ?stage,
+      'travelerNote': ?travelerNote,
+      'travelerPhotoUrl': ?travelerPhotoUrl,
+      'etaDays': ?etaDays,
+    });
+  }
+
+  Future<String> confirmPostcard(String token) async {
+    final result = await _call('confirmPostcard', {'token': token});
+    return (result as Map)['feedbackToken'] as String;
+  }
+
+  Future<void> updateReceiptFeedback(
+    String token, {
+    required String reaction,
+    required String message,
+    required bool showOnWall,
+  }) async {
+    await _call('submitPostcardFeedback', {
+      'token': token,
+      'reaction': reaction,
+      'message': message,
+      'showOnWall': showOnWall,
+    });
+  }
+
+  Future<Map<String, int>> getTopicStats() async {
+    final snapshot = await _db.collection('postcardTracking').get();
+    final result = <String, int>{};
+    for (final doc in snapshot.docs) {
+      final topic = PublicPostcard.fromFirestore(doc).topic;
+      result[topic] = (result[topic] ?? 0) + 1;
+    }
+    return result;
+  }
+}
+).hasMatch(code)) {
+      return collection
+          .where('trackingCode', isEqualTo: code)
+          .limit(20)
+          .snapshots()
+          .map((snapshot) => snapshot.docs.map(PublicPostcard.fromFirestore).toList());
+    }
+    return collection.doc(query).snapshots().map((doc) {
+      return doc.exists ? [PublicPostcard.fromFirestore(doc)] : [];
+    });
+  }
 
   Stream<List<PrivatePostcard>> getAdminPostcards() => _db
       .collection('postcards')

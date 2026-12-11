@@ -63,6 +63,7 @@ void main() {
       giftFromName: 'Test Sender',
       giftMessage: 'Test message',
       campaign: 'Spring Japan Trip',
+      operationId: 'synthetic-operation',
     );
 
     expect(id, 'public-8A2C');
@@ -77,6 +78,7 @@ void main() {
           'giftFromName': 'Test Sender',
           'giftMessage': 'Test message',
           'campaign': 'Spring Japan Trip',
+          'operationId': 'synthetic-operation',
         },
       ],
     ]);
@@ -95,7 +97,7 @@ void main() {
     expect(calls.map((call) => [call.$1, call.$2]).toList(), [
       [
         'confirmPostcard',
-        {'token': 'receipt-token'},
+        {'token': 'receipt-token', 'recover': true},
       ],
       [
         'submitPostcardFeedback',
@@ -104,6 +106,7 @@ void main() {
           'reaction': '❤️',
           'message': 'Thank you',
           'showOnWall': false,
+          'recover': true,
         },
       ],
     ]);
