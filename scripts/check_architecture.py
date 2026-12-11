@@ -11,7 +11,7 @@ import sys
 DIRECTIVE = re.compile(r"(?m)^\s*(?:import|export)\s+([^;]+);")
 URI = re.compile(r"""['"]([^'"]+)['"]""")
 SDK_ALLOW = {
-    "cloud_firestore": {"services/firebase_service.dart", "models/postcard.dart"},
+    "cloud_firestore": {"services/firebase_service.dart", "models/postcard.dart", "models/private_postcard.dart"},
     "cloud_functions": {"services/firebase_service.dart"},
     "firebase_auth": {"providers/auth_provider.dart"},
     "firebase_core": {"main.dart", "firebase_options.dart"},
@@ -40,8 +40,8 @@ def violations(path, source):
                 errors.append(f"{path}: lower layer must not depend on UI: {target}")
             if (path.startswith(("views/", "widgets/")) and
                     not path.startswith("views/admin/") and
-                    target.startswith("views/admin/")):
-                errors.append(f"{path}: public UI must not import admin UI: {target}")
+                    (target.startswith("views/admin/") or target == "models/private_postcard.dart")):
+                errors.append(f"{path}: public UI must not import private/admin modules: {target}")
     return errors
 
 

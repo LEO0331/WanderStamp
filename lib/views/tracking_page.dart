@@ -57,9 +57,12 @@ class _TrackingPageState extends State<TrackingPage> {
           const SizedBox(width: 10),
         ],
       ),
-      body: StreamBuilder<List<Postcard>>(
+      body: StreamBuilder<List<PublicPostcard>>(
         stream: FirebaseService().getPublicPostcards(),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return const Center(child: Text('Could not load tracking.'));
+          }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -82,28 +85,23 @@ class _TrackingPageState extends State<TrackingPage> {
   }
 
   // 封裝原本的列表邏輯
-  Widget _buildListView(List<Postcard> allData) {
+  Widget _buildListView(List<PublicPostcard> allData) {
     // 1. 計算統計數字
     final sentCount = allData.where((p) => p.status == 'sent').length;
     final receivedCount = allData.where((p) => p.status == 'received').length;
     final pendingCount = allData.where((p) => p.status == 'pending').length;
 
     // 2. 根據過濾器與搜尋過濾資料
-    final filteredData = allData.where((p) {
-      final String name = p.receiverName.toLowerCase();
-      final String id = p.id.toUpperCase();
-      final String query = _searchQuery.toUpperCase();
-
-      final codeQuery = query.startsWith('W-') ? query.substring(2) : query;
-      final matchesSearch =
-          name.contains(query.toLowerCase()) ||
-          id == query ||
-          p.shortId.endsWith(codeQuery);
-
-      if (_showOnlySentOrReceived) {
-        return matchesSearch && (p.status == 'sent' || p.status == 'received');
-      }
-      return matchesSearch;
+    final query = _searchQuery.trim();
+    final code = query.toUpperCase().replaceFirst(RegExp(r'^W-'), '');
+    final hasExactId = allData.any((p) => p.id == query);
+    final candidates = allData.where((p) {
+      if (query.isEmpty) return true;
+      if (hasExactId) return p.id == query;
+      return p.shortId.endsWith(code);
+    }).toList();
+    final filteredData = candidates.where((p) {
+      return !_showOnlySentOrReceived || p.lifecycle.index >= JourneyStage.sent.index;
     }).toList();
 
     final topicStats = <String, int>{};
@@ -131,6 +129,8 @@ class _TrackingPageState extends State<TrackingPage> {
         _buildFilterBar(),
 
         // --- 列表內容 ---
+        if (query.isNotEmpty && !hasExactId && candidates.length > 1)
+          const Text('Multiple matching codes. Use the full tracking ID.'),
         Expanded(
           child: filteredData.isEmpty
               ? const Center(child: Text("No matching records found."))
@@ -186,7 +186,7 @@ class _TrackingPageState extends State<TrackingPage> {
             controller: _searchController,
             onChanged: (val) => setState(() => _searchQuery = val),
             decoration: InputDecoration(
-              hintText: "Search nickname or ID (e.g. 8A2C)",
+              hintText: "Search tracking code or full ID",
               prefixIcon: const Icon(Icons.search),
               filled: true,
               fillColor: Colors.grey.shade50,

@@ -64,7 +64,98 @@ class WanderStampApp extends StatelessWidget {
             builder: (_) => MainNavigator(
               tileProviderFactory: tileProviderFactory,
               initialIndex: 1,
-              initialTrackingQuery: RegExp(r'^W-[A-Z0-9]{4}$').hasMatch(code)
+              initialTrackingQuery: RegExp(r'^[A-Za-z0-9_-]{1,128}).hasMatch(code)
+                  ? code
+                  : '',
+            ),
+          );
+        }
+
+        int initialTab = 0;
+        String initialTrackQuery = "";
+        final args = settings.arguments;
+        if (args is Map) {
+          initialTab = (args['initialTab'] as int?) ?? 0;
+          initialTrackQuery = (args['initialTrackQuery'] as String?) ?? "";
+        }
+
+        return MaterialPageRoute(
+          builder: (_) => MainNavigator(
+            tileProviderFactory: tileProviderFactory,
+            initialIndex: initialTab,
+            initialTrackingQuery: initialTrackQuery,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class MainNavigator extends StatefulWidget {
+  final int initialIndex;
+  final String initialTrackingQuery;
+  final TileProvider Function()? tileProviderFactory;
+
+  const MainNavigator({
+    super.key,
+    this.initialIndex = 0,
+    this.initialTrackingQuery = "",
+    this.tileProviderFactory,
+  });
+
+  @override
+  State<MainNavigator> createState() => _MainNavigatorState();
+}
+
+class _MainNavigatorState extends State<MainNavigator> {
+  late int _idx;
+  late final List<Widget> _pages;
+
+  @override
+  void initState() {
+    super.initState();
+    _idx = widget.initialIndex;
+    _pages = [
+      const RequestPage(),
+      TrackingPage(
+        initialSearchQuery: widget.initialTrackingQuery,
+        tileProviderFactory: widget.tileProviderFactory,
+      ),
+      const ReceivedConfirmationPage(),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("📮 WanderStamp"), centerTitle: true),
+      body: IndexedStack(
+        // 使用 IndexedStack 可以保留頁面狀態
+        index: _idx,
+        children: _pages,
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _idx,
+        onDestinationSelected: (i) => setState(() => _idx = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.send_rounded),
+            label: "Request",
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.history_edu_rounded),
+            label: "Track",
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.volunteer_activism_rounded),
+            label: "Received",
+          ),
+        ],
+      ),
+    );
+  }
+}
+).hasMatch(code)
                   ? code
                   : '',
             ),

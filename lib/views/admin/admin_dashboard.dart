@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/firebase_service.dart';
-import '../../models/postcard.dart';
-import '../../widgets/postcard_card.dart';
+import '../../models/private_postcard.dart';
+import 'admin_postcard_card.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 
@@ -71,7 +71,7 @@ class _AuthorizedDashboardState extends State<_AuthorizedDashboard> {
           ),
         ],
       ),
-      body: StreamBuilder<List<Postcard>>(
+      body: StreamBuilder<List<PrivatePostcard>>(
         stream: _postcards,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -82,9 +82,8 @@ class _AuthorizedDashboardState extends State<_AuthorizedDashboard> {
           }
           return ListView.builder(
             itemCount: snapshot.data!.length,
-            itemBuilder: (context, i) => PostcardCard(
+            itemBuilder: (context, i) => AdminPostcardCard(
               postcard: snapshot.data![i],
-              isAdminView: true, // 關鍵：開啟管理員模式
             ),
           );
         },

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/firebase_service.dart';
+import '../models/postcard.dart';
 import '../widgets/success_dialog.dart';
 import '../widgets/topic_insights_card.dart';
 
@@ -91,7 +92,7 @@ class _RequestPageState extends State<RequestPage> {
         _nameController.text.trim(),
         _addressController.text.trim(),
         _selectedTopic!,
-        requestType: _isGift ? 'gift' : 'self',
+        requestType: _isGift ? RequestKind.gift : RequestKind.self,
         giftFromName: _isGift ? _giftFromController.text.trim() : null,
         giftMessage: _isGift ? _giftMessageController.text.trim() : null,
         campaign: _selectedCampaign,
