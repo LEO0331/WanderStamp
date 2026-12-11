@@ -40,7 +40,7 @@ flowchart LR
 - `views/*`：頁面層互動與 UI 編排。
 - `widgets/*`：可重用元件。
 - `services/firebase_service.dart`：資料存取邊界。
-- `models/postcard.dart`：共用讀取模型；公開與私有型別尚未拆分，目前由後端投影與 Firestore Rules 保護隱私。
+- `models/postcard.dart` 與 `models/private_postcard.dart`：公開與私有型別已拆分，公開 UI 透過 PublicFirebaseService 取得 PublicPostcard。
 
 ---
 
@@ -136,28 +136,11 @@ flowchart LR
 
 取捨：公開投影實現最小權限讀取，但增加交易一致性與資料遷移成本。正式環境切換見 [安全部署手冊](security-rollout.md)。
 
-## 4.2 `Postcard` 模型：型別化單一模型 + 可空（nullable）擴充欄位
+## 4.2 公開與私有型別化模型
 
-目前選擇：
+PublicPostcard 僅含公開追蹤欄位，PrivatePostcard 包含管理者專用收件資料與憑證。JourneyStage 推導既有 status/stage，RequestKind 為型別化請求種類。相容解碼處理舊資料，後端交易驗證狀態轉移。參考 [領域契約](domain-contracts.md)。
 
-- 單一 class，核心欄位必填，進階欄位可空（如 `lat`、`travelerNote`）。
-
-選擇原因：
-
-- 比 `Map<String, dynamic>` 更安全。
-- 可漸進擴充生命週期欄位，但尚未在編譯期限制狀態組合或區分公開與私有模型。
-
-替代方案：
-
-- UI/Service 直接讀寫 raw map。
-- 依狀態拆型別（`PendingPostcard`、`SentPostcard`、`ReceivedPostcard`）。
-- Freezed union/sealed states。
-
-取捨：
-
-- 單一模型務實高效；union 型別在編譯期保障更強，但複雜度較高。
-
-## 4.3 前端記憶體內運算：以 `List<Postcard>` 做過濾與衍生
+## 4.3 前端記憶體內運算：以 `List<PublicPostcard>` 做過濾與衍生
 
 目前選擇：
 

@@ -1,25 +1,89 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-class Postcard {
+enum JourneyStage {
+  requested,
+  writing,
+  packed,
+  sent,
+  received;
+
+  String get status => switch (this) {
+    sent => 'sent',
+    received => 'received',
+    _ => 'pending',
+  };
+
+  bool canAdvanceTo(JourneyStage target) =>
+      this == target ||
+      (index < sent.index && target.index > index && target.index <= sent.index) ||
+      (this == sent && target == received);
+
+  static JourneyStage decode(Object? status, Object? stage) {
+    if (status == 'sent') return sent;
+    if (status == 'received') return received;
+    return switch (stage) {
+      'writing' => writing,
+      'packed' => packed,
+      _ => requested,
+    };
+  }
+}
+
+enum RequestKind {
+  self,
+  gift;
+
+  static RequestKind decode(Object? value) =>
+      value == 'gift' ? gift : self;
+}
+
+// Explicit compatibility decoding: malformed optional fields are discarded,
+// not cast blindly. No raw document map is retained on either model.
+abstract final class PostcardFields {
+  static String? text(Object? value) => value is String ? value : null;
+
+  static String? trackingCode(Object? value) =>
+      value is String && RegExp(r'^[A-Z0-9]{1,4}$').hasMatch(value)
+      ? value
+      : null;
+
+  static DateTime? date(Object? value) =>
+      value is Timestamp ? value.toDate() : null;
+
+  static double? coordinate(Object? value, double max) =>
+      value is num && value.isFinite && value.abs() <= max
+      ? value.toDouble()
+      : null;
+
+  static int? eta(Object? value) =>
+      value is int && value >= 0 && value <= 365 ? value : null;
+
+  static String? photo(Object? value) {
+    if (value is! String) return null;
+    final uri = Uri.tryParse(value);
+    return uri != null &&
+            uri.scheme == 'https' &&
+            uri.host.isNotEmpty &&
+            uri.userInfo.isEmpty
+        ? value
+        : null;
+  }
+
+  static String shortId(String id, String? code) =>
+      code ?? (id.length < 4 ? id : id.substring(id.length - 4)).toUpperCase();
+}
+
+final class PublicPostcard {
   final String id;
   final String? trackingCode;
-  final String? receiptToken;
-  final String receiverName;
-  final String address;
   final String topic;
-  final String requestType; // 'self', 'gift'
-  final String? giftFromName;
-  final String? giftMessage;
   final String? campaign;
-  final String status; // 'pending', 'sent', 'received'
-  final String stage; // 'requested', 'writing', 'packed', 'sent', 'received'
+  final JourneyStage lifecycle;
   final DateTime? requestDate;
   final DateTime? sentDate;
-
-  // --- 新增地圖相關欄位 ---
-  final double? lat; // 緯度
-  final double? lng; // 經度
-  final String? sentCity; // 寄出的城市名稱 (例如: "Tokyo, Japan")
+  final double? lat;
+  final double? lng;
+  final String? sentCity;
   final String? travelerNote;
   final String? travelerPhotoUrl;
   final int? etaDays;
@@ -27,19 +91,12 @@ class Postcard {
   final String? recipientMessage;
   final bool showOnWall;
 
-  Postcard({
+  const PublicPostcard({
     required this.id,
     this.trackingCode,
-    this.receiptToken,
-    required this.receiverName,
-    required this.address,
     required this.topic,
-    this.requestType = 'self',
-    this.giftFromName,
-    this.giftMessage,
     this.campaign,
-    required this.status,
-    this.stage = 'requested',
+    required this.lifecycle,
     this.requestDate,
     this.sentDate,
     this.lat,
@@ -53,52 +110,47 @@ class Postcard {
     this.showOnWall = false,
   });
 
-  String get shortId {
-    if (trackingCode != null) return trackingCode!;
-    if (id.length < 4) return id.toUpperCase();
-    return id.substring(id.length - 4).toUpperCase();
-  }
-
+  String get status => lifecycle.status;
+  String get stage => lifecycle.name;
+  String get shortId => PostcardFields.shortId(id, trackingCode);
   String get warmthId => 'W-$shortId';
 
-  factory Postcard.fromFirestore(DocumentSnapshot doc) {
-    final data = (doc.data() as Map?) ?? {};
-    return Postcard(
-      id: doc.id,
-      trackingCode: data['trackingCode'],
-      receiptToken: data['receiptToken'],
-      receiverName: data['receiverName'] ?? 'Anonymous',
-      address: data['address'] ?? '',
-      topic: data['topic'] ?? 'General',
-      status: data['status'] ?? 'pending',
-      requestType: data['requestType'] ?? 'self',
-      giftFromName: data['giftFromName'],
-      giftMessage: data['giftMessage'],
-      campaign: data['campaign'],
-      stage: data['stage'] ?? _deriveStage(data['status'] ?? 'pending'),
-      requestDate: (data['requestDate'] as Timestamp?)?.toDate(),
-      sentDate: (data['sentDate'] as Timestamp?)?.toDate(),
-      // --- 解析新增欄位 ---
-      lat: (data['lat'] as num?)?.toDouble(),
-      lng: (data['lng'] as num?)?.toDouble(),
-      sentCity: data['sentCity'],
-      travelerNote: data['travelerNote'],
-      travelerPhotoUrl: data['travelerPhotoUrl'],
-      etaDays: (data['etaDays'] as num?)?.toInt(),
-      recipientReaction: data['recipientReaction'],
-      recipientMessage: data['recipientMessage'],
-      showOnWall: data['showOnWall'] == true,
-    );
-  }
+  factory PublicPostcard.fromFirestore(
+    DocumentSnapshot<Map<String, dynamic>> doc,
+  ) => PublicPostcard.fromData(doc.id, doc.data() ?? {});
 
-  static String _deriveStage(String status) {
-    switch (status) {
-      case 'received':
-        return 'received';
-      case 'sent':
-        return 'sent';
-      default:
-        return 'requested';
-    }
+  factory PublicPostcard.fromData(String id, Map<String, Object?> data) {
+    final lifecycle = JourneyStage.decode(data['status'], data['stage']);
+    final lat = PostcardFields.coordinate(data['lat'], 90);
+    final lng = PostcardFields.coordinate(data['lng'], 180);
+    final reaction = PostcardFields.text(data['recipientReaction']);
+    final message = PostcardFields.text(data['recipientMessage']);
+    final consent =
+        lifecycle == JourneyStage.received &&
+        data['showOnWall'] == true &&
+        const {'❤️', '😊', '🥹', '🌟'}.contains(reaction) &&
+        (message?.trim().isNotEmpty ?? false);
+    final city = PostcardFields.text(data['sentCity']);
+    return PublicPostcard(
+      id: id,
+      trackingCode: PostcardFields.trackingCode(data['trackingCode']),
+      topic: PostcardFields.text(data['topic']) ?? 'General',
+      campaign: PostcardFields.text(data['campaign']),
+      lifecycle: lifecycle,
+      requestDate: PostcardFields.date(data['requestDate']),
+      sentDate: PostcardFields.date(data['sentDate']),
+      lat: lat != null && lng != null ? (lat * 4).round() / 4 : null,
+      lng: lat != null && lng != null ? (lng * 4).round() / 4 : null,
+      sentCity: city != null &&
+              !RegExp(r'^[+-]?\d+(?:\.\d+)?\s*,\s*[+-]?\d+(?:\.\d+)?$').hasMatch(city)
+          ? city
+          : null,
+      travelerNote: PostcardFields.text(data['travelerNote']),
+      travelerPhotoUrl: PostcardFields.photo(data['travelerPhotoUrl']),
+      etaDays: PostcardFields.eta(data['etaDays']),
+      recipientReaction: consent ? reaction : null,
+      recipientMessage: consent ? message : null,
+      showOnWall: consent,
+    );
   }
 }

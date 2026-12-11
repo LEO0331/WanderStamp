@@ -2,6 +2,7 @@ const {createHash, randomBytes, timingSafeEqual} = require('node:crypto');
 const {FieldValue, Timestamp} = require('firebase-admin/firestore');
 const {HttpsError} = require('firebase-functions/v2/https');
 const {projectPostcard} = require('./projection');
+const {decodeStage, statusFor, canAdvance} = require('./lifecycle');
 const {
   requestInput, receiptInput, feedbackInput, managementInput, tokenPattern,
 } = require('./validation');
@@ -42,7 +43,10 @@ function createPostcardHandlers(db, limitTraffic, now = Date.now) {
 
   function writePair(tx, pair, updates) {
     const data = {...pair.data, ...updates};
-    tx.update(pair.privateRef, updates);
+    const stage = decodeStage(data.status, data.stage);
+    const lifecycle = {status: statusFor(stage), stage};
+    Object.assign(data, lifecycle);
+    tx.update(pair.privateRef, {...updates, ...lifecycle});
     tx.set(pair.publicRef, projectPostcard(data));
   }
 
@@ -142,7 +146,14 @@ function createPostcardHandlers(db, limitTraffic, now = Date.now) {
         tx.delete(privateRef);
         return;
       }
-      if (updates.status === 'sent' && data.status !== 'sent') {
+      const current = decodeStage(data.status, data.stage);
+      const target = updates.stage ?? current;
+      if (!canAdvance(current, target)) {
+        throw new HttpsError('failed-precondition', 'This journey transition is not allowed.');
+      }
+      updates.stage = target;
+      updates.status = statusFor(target);
+      if (updates.status === 'sent') {
         if (data.sentDate == null) updates.sentDate = FieldValue.serverTimestamp();
         if (!data.receiptToken) {
           const receiptToken = newToken();
@@ -154,7 +165,7 @@ function createPostcardHandlers(db, limitTraffic, now = Date.now) {
         tx.delete(receipts.doc(hashToken(data.receiptToken)));
         updates.receiptToken = FieldValue.delete();
       }
-      if (updates.status && updates.status !== 'received' && data.feedbackTokenHash) {
+      if (updates.status !== 'received' && data.feedbackTokenHash) {
         tx.delete(feedbackTokens.doc(data.feedbackTokenHash));
         updates.feedbackTokenHash = FieldValue.delete();
       }

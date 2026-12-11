@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wander_stamp/views/request_page.dart';
 import 'package:wander_stamp/services/firebase_service.dart';
+import 'package:wander_stamp/models/postcard.dart';
 import 'package:wander_stamp/widgets/success_dialog.dart';
 
 class MockFirebaseService extends Mock implements FirebaseService {}
 
 void main() {
+  registerFallbackValue(RequestKind.self);
   late MockFirebaseService mockFirebaseService;
 
   setUp(() {
@@ -84,7 +86,7 @@ void main() {
             'Leo',
             'Tokyo, Japan',
             'Inspiration (勇氣與啟發)',
-            requestType: 'self',
+            requestType: RequestKind.self,
             giftFromName: null,
             giftMessage: null,
             campaign: null,

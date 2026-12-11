@@ -22,39 +22,33 @@ class MockFirebaseService extends Mock implements FirebaseService {}
 class MockAuthProvider extends Mock implements AuthProvider {}
 
 void main() {
+  registerFallbackValue(RequestKind.self);
   const receiptToken = 'Abcdefghijklmnopqrstuvwxyz0123456789_-AbCde';
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   late MockFirebaseService mockFirebaseService;
   late MockAuthProvider mockAuthProvider;
 
-  final postcards = <Postcard>[
-    Postcard(
+  final postcards = <PublicPostcard>[
+    PublicPostcard(
       id: 'test-postcard-1-8A2C',
-      receiverName: 'Anonymous',
-      address: '',
       topic: 'Comfort (溫暖與安慰)',
-      status: 'pending',
+      lifecycle: JourneyStage.requested,
       requestDate: DateTime(2026, 4, 1),
     ),
-    Postcard(
+    PublicPostcard(
       id: 'test-postcard-2-9B7D',
-      receiverName: 'Anonymous',
-      address: '',
       topic: 'Travel Story (旅行故事)',
-      status: 'sent',
-      stage: 'sent',
+      lifecycle: JourneyStage.sent,
       sentDate: DateTime(2026, 4, 2),
       lat: 35.6764,
       lng: 139.65,
       sentCity: 'Tokyo',
     ),
-    Postcard(
+    PublicPostcard(
       id: 'request-id-1234',
-      receiverName: 'Anonymous',
-      address: '',
       topic: 'Inspiration (勇氣與啟發)',
-      status: 'pending',
+      lifecycle: JourneyStage.requested,
       requestDate: DateTime(2026, 4, 3),
     ),
   ];
@@ -196,7 +190,7 @@ void main() {
         'Charlie',
         'Berlin, Germany',
         'Inspiration (勇氣與啟發)',
-        requestType: 'self',
+        requestType: RequestKind.self,
         giftFromName: null,
         giftMessage: null,
         campaign: null,

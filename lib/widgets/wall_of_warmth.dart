@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/postcard.dart';
 
 class WallOfWarmth extends StatelessWidget {
-  final List<Postcard> postcards;
+  final List<PublicPostcard> postcards;
 
   const WallOfWarmth({super.key, required this.postcards});
 
@@ -11,6 +11,7 @@ class WallOfWarmth extends StatelessWidget {
     final messages = postcards
         .where(
           (p) =>
+              p.lifecycle == JourneyStage.received &&
               p.showOnWall &&
               (p.recipientMessage?.trim().isNotEmpty ?? false) &&
               (p.recipientReaction?.trim().isNotEmpty ?? false),

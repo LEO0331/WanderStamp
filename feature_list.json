@@ -49,8 +49,18 @@
       "dependencies": [
         "security-hardening"
       ],
+      "status": "done",
+      "evidence": "Verified GitHub Actions run 48751015403 succeeded at PR A head 2187c6e; PR #5 merged into main. Production settings unchanged."
+    },
+    {
+      "id": "domain-contracts",
+      "name": "PR B — Domain correctness and privacy contracts",
+      "description": "Separate public and private types, enforce lifecycle transitions, decode legacy records safely and test privacy/consistency.",
+      "dependencies": [
+        "engineering-guardrails"
+      ],
       "status": "in-progress",
-      "evidence": "Implementation started; CI verification pending. Do not mark done before the mandatory workflow passes."
+      "evidence": "Implementation in progress; latest CI required."
     }
   ]
 }

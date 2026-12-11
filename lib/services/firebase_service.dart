@@ -3,6 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/foundation.dart';
 
 import '../models/postcard.dart';
+import '../models/private_postcard.dart';
 
 typedef PostcardCallable =
     Future<Object?> Function(String name, Map<String, Object?> data);
@@ -45,7 +46,7 @@ class FirebaseService {
     String name,
     String address,
     String topic, {
-    String requestType = 'self',
+    RequestKind requestType = RequestKind.self,
     String? giftFromName,
     String? giftMessage,
     String? campaign,
@@ -54,7 +55,7 @@ class FirebaseService {
       'name': name,
       'address': address,
       'topic': topic,
-      'requestType': requestType,
+      'requestType': requestType.name,
       'giftFromName': giftFromName,
       'giftMessage': giftMessage,
       'campaign': campaign,
@@ -62,18 +63,17 @@ class FirebaseService {
     return (result as Map)['publicId'] as String;
   }
 
-  Stream<List<Postcard>> getPublicPostcards() =>
-      _watchPostcards('postcardTracking');
+  Stream<List<PublicPostcard>> getPublicPostcards() => _db
+      .collection('postcardTracking')
+      .orderBy('requestDate', descending: true)
+      .snapshots()
+      .map((snapshot) => snapshot.docs.map(PublicPostcard.fromFirestore).toList());
 
-  Stream<List<Postcard>> getAdminPostcards() => _watchPostcards('postcards');
-
-  Stream<List<Postcard>> _watchPostcards(String collection) {
-    return _db
-        .collection(collection)
-        .orderBy('requestDate', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs.map(Postcard.fromFirestore).toList());
-  }
+  Stream<List<PrivatePostcard>> getAdminPostcards() => _db
+      .collection('postcards')
+      .orderBy('requestDate', descending: true)
+      .snapshots()
+      .map((snapshot) => snapshot.docs.map(PrivatePostcard.fromFirestore).toList());
 
   Future<void> deletePostcard(String id) async {
     await _call('managePostcard', {'id': id, 'action': 'delete'});
@@ -146,7 +146,7 @@ class FirebaseService {
     final snapshot = await _db.collection('postcardTracking').get();
     final result = <String, int>{};
     for (final doc in snapshot.docs) {
-      final topic = (doc.data()['topic'] as String?) ?? 'General';
+      final topic = PublicPostcard.fromFirestore(doc).topic;
       result[topic] = (result[topic] ?? 0) + 1;
     }
     return result;

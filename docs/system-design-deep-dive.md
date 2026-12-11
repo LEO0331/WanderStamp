@@ -40,7 +40,7 @@ Key boundaries:
 - `views/*`: route-level interaction and UI orchestration.
 - `widgets/*`: reusable UI blocks.
 - `services/firebase_service.dart`: data access boundary.
-- `models/postcard.dart`: shared read model for Firestore documents. Public/private model separation is planned; public reads currently rely on the server-side projection and Security Rules.
+- `models/postcard.dart` and `models/private_postcard.dart`: separate typed read models; public widgets receive only PublicPostcard through PublicFirebaseService.
 
 ---
 
@@ -141,28 +141,11 @@ Tradeoff:
 - Projection duplication enables least-privilege reads at the cost of atomic update coordination and migration complexity.
 - Future event subcollections or relational models may be appropriate for richer history and analytics. See the [rollout runbook](security-rollout.md) for production deployment requirements.
 
-## 4.2 `Postcard` as typed immutable model with nullable optional fields
+## 4.2 Separate public and private typed models
 
-Chosen structure:
+PublicPostcard contains only public tracking fields. PrivatePostcard contains administrator-only recipient and credential data. JourneyStage derives wire status/stage, and RequestKind is typed. Both models decode legacy data defensively. Server-side transactions enforce the lifecycle; see [domain contracts](domain-contracts.md).
 
-- One class with required core fields + nullable optional fields (`lat`, `travelerNote`, etc.).
-
-Why chosen:
-
-- Stronger than raw `Map<String, dynamic>`.
-- Handles incremental lifecycle enrichment; it does not enforce lifecycle combinations or distinguish public/private records at compile time.
-
-Alternatives:
-
-- Raw map access in UI/services.
-- Multiple status-specific types (`PendingPostcard`, `SentPostcard`, `ReceivedPostcard`).
-- Freezed union/sealed states.
-
-Tradeoff:
-
-- Single model is pragmatic; unions offer stronger compile-time guarantees but more complexity.
-
-## 4.3 In-memory filtering and derivations on `List<Postcard>`
+## 4.3 In-memory filtering and derivations on `List<PublicPostcard>`
 
 Chosen structure:
 
@@ -226,7 +209,7 @@ Tradeoff:
 ## 4.6 Tracking lookup and compatibility
 
 - The projection stores a `trackingCode`; the model falls back to a public document ID suffix for legacy data.
-- The tracking view filters the public stream by code or full ID. The short code is not a unique durable identifier and cannot authorize receipt confirmation.
+- The tracking view filters by code or exact full public ID, displays all short-code collisions, and exposes full IDs on expanded public cards. Neither tracking identifier authorizes receipt confirmation.
 - Bounded queries, explicit collision handling, and indexed lookup remain future work.
 
 ---

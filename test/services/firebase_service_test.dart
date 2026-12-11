@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wander_stamp/services/firebase_service.dart';
+import 'package:wander_stamp/models/postcard.dart';
+import 'package:wander_stamp/models/private_postcard.dart';
 
 void main() {
   late FakeFirebaseFirestore firestore;
@@ -29,7 +31,7 @@ void main() {
     await firestore.collection('postcards').doc('private-ID').set({
       'receiverName': 'Test Recipient',
       'address': 'synthetic',
-      'receiptToken': 'private-token',
+      'receiptToken': List.filled(43, 'A').join(),
       'topic': 'Private topic',
       'requestDate': timestamp,
     });
@@ -42,15 +44,14 @@ void main() {
     final tracking = (await service.getPublicPostcards().first).single;
     expect(tracking.id, 'public-ID');
     expect(tracking.warmthId, 'W-8A2C');
-    expect(tracking.receiverName, 'Anonymous');
-    expect(tracking.address, isEmpty);
-    expect(tracking.receiptToken, isNull);
+    expect(tracking, isA<PublicPostcard>());
+    expect(tracking, isNot(isA<PrivatePostcard>()));
     expect(await service.getTopicStats(), {'Comfort': 1});
 
     final admin = (await service.getAdminPostcards().first).single;
     expect(admin.id, 'private-ID');
     expect(admin.address, 'synthetic');
-    expect(admin.receiptToken, 'private-token');
+    expect(admin.receiptToken, List.filled(43, 'A').join());
   });
 
   test('submission uses the callable and returns only the public ID', () async {
@@ -58,7 +59,7 @@ void main() {
       'Test Recipient',
       'synthetic',
       'Comfort',
-      requestType: 'gift',
+      requestType: RequestKind.gift,
       giftFromName: 'Test Sender',
       giftMessage: 'Test message',
       campaign: 'Spring Japan Trip',

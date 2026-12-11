@@ -25,8 +25,8 @@ Before writing code:
 - `lib/main.dart` (`MainNavigator`): application entry and navigation
 - `lib/views/`: request, tracking, receipt, and admin screens
 - `lib/widgets/`: reusable presentation components
-- `lib/models/`: postcard data model
-- `lib/services/firebase_service.dart`: Firestore access boundary
+- `lib/models/`: separate public/private postcard types and canonical lifecycle
+- `lib/services/firebase_service.dart`: Firestore access boundary; public views use only `public_firebase_service.dart`
 - `lib/providers/auth_provider.dart`: admin authentication state
 - `test/`: unit and widget tests; `integration_test/`: end-to-end coverage
 

@@ -84,7 +84,7 @@ flowchart TB
     Postcards --> Public[Public status data\nstage, journey, topic, opt-in feedback]
 ```
 
-The client initializes Firebase before rendering and uses `AuthProvider` for the admin session. Public tracking reads an allowlisted projection in `postcardTracking`. Recipient details and receipt credentials are in `postcards`, readable only by administrators under the included Firestore rules. Callable Functions validate writes and update both collections together. Follow the [Firebase rollout runbook](docs/security-rollout.md) before merging this data-model change into `main`.
+The client initializes Firebase before rendering and uses `AuthProvider` for the admin session. Public tracking reads an allowlisted projection in `postcardTracking`. Recipient details and receipt credentials are in `postcards`, readable only by administrators under the included Firestore rules. Callable Functions validate writes and update both collections together. Public and private Dart models and service surfaces are separate; lifecycle changes are validated transactionally. See [domain contracts](docs/domain-contracts.md). Follow the [Firebase rollout runbook](docs/security-rollout.md) before merging this data-model change into `main`.
 
 ## 🛡️ Security & Privacy
 

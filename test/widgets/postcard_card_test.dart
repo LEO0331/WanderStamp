@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:wander_stamp/models/postcard.dart';
+import 'package:wander_stamp/models/private_postcard.dart';
+import 'package:wander_stamp/views/admin/admin_postcard_card.dart';
 import 'package:wander_stamp/services/firebase_service.dart';
 import 'package:wander_stamp/widgets/postcard_card.dart';
 
@@ -50,7 +52,7 @@ void main() {
 
   Future<void> pumpCard(
     WidgetTester tester,
-    Postcard postcard, {
+    Object postcard, {
     bool admin = false,
     int? queuePosition,
   }) async {
@@ -58,11 +60,12 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: PostcardCard(
-            postcard: postcard,
-            isAdminView: admin,
-            queuePosition: queuePosition,
-          ),
+          body: admin
+              ? AdminPostcardCard(postcard: postcard as PrivatePostcard)
+              : PostcardCard(
+                  postcard: postcard as PublicPostcard,
+                  queuePosition: queuePosition,
+                ),
         ),
       ),
     );
@@ -72,30 +75,25 @@ void main() {
     testWidgets('shows campaign subtitle branch and default icon', (
       tester,
     ) async {
-      final postcard = Postcard(
+      final postcard = PublicPostcard(
         id: 'campaign-id-1234',
-        receiverName: 'Leo',
-        address: '123 Test St',
         topic: 'Snow',
         campaign: 'Spring Japan Trip',
-        status: 'pending',
+        lifecycle: JourneyStage.requested,
       );
 
       await pumpCard(tester, postcard);
 
-      expect(find.text("To: Leo"), findsOneWidget);
+      expect(find.text("W-1234"), findsOneWidget);
       expect(find.text("Spring Japan Trip • Snow"), findsOneWidget);
       expect(find.byIcon(Icons.hourglass_empty), findsOneWidget);
     });
 
     testWidgets('shows detailed public tracking fields', (tester) async {
-      final postcard = Postcard(
+      final postcard = PublicPostcard(
         id: 'public-id-1234',
-        receiverName: 'Mia',
-        address: '456 Test St',
         topic: 'Comfort',
-        status: 'sent',
-        stage: 'sent',
+        lifecycle: JourneyStage.sent,
         requestDate: DateTime(2026, 1, 10),
         sentDate: DateTime(2026, 1, 20),
         sentCity: 'Osaka',
@@ -105,7 +103,7 @@ void main() {
       );
 
       await pumpCard(tester, postcard, queuePosition: 4);
-      await tester.tap(find.text("To: Mia"));
+      await tester.tap(find.text("W-1234"));
       await tester.pumpAndSettle();
 
       expect(find.text("Status: SENT"), findsOneWidget);
@@ -134,29 +132,23 @@ void main() {
     testWidgets('shows queue + received fields and received icon', (
       tester,
     ) async {
-      final pending = Postcard(
+      final pending = PublicPostcard(
         id: 'pending-id-1234',
-        receiverName: 'A',
-        address: 'Addr',
         topic: 'T',
-        status: 'pending',
-        stage: 'writing',
+        lifecycle: JourneyStage.writing,
       );
       await pumpCard(tester, pending, queuePosition: 3);
-      await tester.tap(find.text("To: A"));
+      await tester.tap(find.text("W-1234"));
       await tester.pumpAndSettle();
       expect(find.text("Queue position: #3"), findsOneWidget);
 
-      final received = Postcard(
+      final received = PublicPostcard(
         id: 'received-id-1234',
-        receiverName: 'B',
-        address: 'Addr2',
         topic: 'T2',
-        status: 'received',
-        stage: 'received',
+        lifecycle: JourneyStage.received,
       );
       await pumpCard(tester, received);
-      await tester.tap(find.text("To: B"));
+      await tester.tap(find.text("W-1234"));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.favorite), findsWidgets);
     });
@@ -164,12 +156,12 @@ void main() {
     testWidgets('admin view expands and supports manual mark received', (
       tester,
     ) async {
-      final sentPostcard = Postcard(
+      final sentPostcard = PrivatePostcard(
         id: 'test-id-long',
         receiverName: 'Leo',
         address: '123 Test St',
         topic: 'Snow',
-        status: 'sent',
+        lifecycle: JourneyStage.sent,
       );
 
       when(
@@ -196,12 +188,12 @@ void main() {
     testWidgets('admin view handles short document IDs without crashing', (
       tester,
     ) async {
-      final postcard = Postcard(
+      final postcard = PrivatePostcard(
         id: 'ab',
         receiverName: 'Short',
         address: 'Address',
         topic: 'Topic',
-        status: 'pending',
+        lifecycle: JourneyStage.requested,
       );
 
       await pumpCard(tester, postcard, admin: true);
@@ -215,12 +207,12 @@ void main() {
       tester,
     ) async {
       final token = List.filled(43, 'A').join();
-      final postcard = Postcard(
+      final postcard = PrivatePostcard(
         id: 'test-record-1234',
         receiverName: 'Test recipient',
         address: '',
         topic: 'Snow',
-        status: 'sent',
+        lifecycle: JourneyStage.sent,
         receiptToken: token,
       );
       String? clipboardText;
@@ -233,8 +225,15 @@ void main() {
           });
       const copyLabel = 'Copy Recipient Confirmation Link';
 
-      await pumpCard(tester, postcard);
-      await tester.tap(find.text('To: Test recipient'));
+      await pumpCard(
+        tester,
+        const PublicPostcard(
+          id: 'public-record-1234',
+          topic: 'Snow',
+          lifecycle: JourneyStage.sent,
+        ),
+      );
+      await tester.tap(find.text('W-1234'));
       await tester.pumpAndSettle();
       expect(find.text(copyLabel), findsNothing);
 
@@ -253,12 +252,12 @@ void main() {
     testWidgets('admin locate & send falls back without location plugin', (
       tester,
     ) async {
-      final postcard = Postcard(
+      final postcard = PrivatePostcard(
         id: 'fallback-id-1234',
         receiverName: 'Leo',
         address: 'Address',
         topic: 'Topic',
-        status: 'pending',
+        lifecycle: JourneyStage.requested,
       );
 
       await pumpCard(tester, postcard, admin: true);
@@ -302,12 +301,12 @@ void main() {
               return null;
             });
 
-        final postcard = Postcard(
+        final postcard = PrivatePostcard(
           id: 'geo-id-1234',
           receiverName: 'Geo',
           address: 'Address',
           topic: 'Topic',
-          status: 'pending',
+          lifecycle: JourneyStage.requested,
         );
         when(
           () => mockFirebaseService.updateStatusWithLocation(
@@ -339,13 +338,12 @@ void main() {
     );
 
     testWidgets('admin journey editor updates service payload', (tester) async {
-      final postcard = Postcard(
+      final postcard = PrivatePostcard(
         id: 'journey-id-1234',
         receiverName: 'Leo',
         address: 'Address',
         topic: 'Topic',
-        status: 'pending',
-        stage: 'requested',
+        lifecycle: JourneyStage.requested,
       );
 
       when(
@@ -399,12 +397,12 @@ void main() {
     });
 
     testWidgets('admin journey editor cancel closes dialog', (tester) async {
-      final postcard = Postcard(
+      final postcard = PrivatePostcard(
         id: 'journey-cancel-1234',
         receiverName: 'Leo',
         address: 'Address',
         topic: 'Topic',
-        status: 'pending',
+        lifecycle: JourneyStage.requested,
       );
       when(
         () => mockFirebaseService.updateJourneyProgress(
@@ -440,12 +438,12 @@ void main() {
     testWidgets('admin received card supports delete dialog actions', (
       tester,
     ) async {
-      final postcard = Postcard(
+      final postcard = PrivatePostcard(
         id: 'delete-id-1234',
         receiverName: 'Nora',
         address: 'Delete St',
         topic: 'Topic',
-        status: 'received',
+        lifecycle: JourneyStage.received,
       );
       when(
         () => mockFirebaseService.deletePostcard('delete-id-1234'),

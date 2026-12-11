@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../services/firebase_service.dart';
+import '../services/public_firebase_service.dart';
 
 class ReceivedConfirmationPage extends StatefulWidget {
   const ReceivedConfirmationPage({
@@ -66,7 +66,7 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
     });
 
     try {
-      final feedbackToken = await FirebaseService().confirmPostcard(token);
+      final feedbackToken = await PublicFirebaseService().confirmPostcard(token);
       if (!mounted) return;
       HapticFeedback.heavyImpact();
       _receiptController.clear();
@@ -92,7 +92,7 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
     setState(() => _isSendingFeedback = true);
 
     try {
-      await FirebaseService().updateReceiptFeedback(
+      await PublicFirebaseService().updateReceiptFeedback(
         token,
         reaction: _reaction,
         message: _messageController.text.trim(),

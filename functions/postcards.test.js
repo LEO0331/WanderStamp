@@ -98,3 +98,39 @@ test('rate limits group requests by the trusted proxy suffix within a fixed wind
   now += 60 * 60 * 1000;
   await limit(scope, request('192.0.2.13'), 1);
 });
+
+test('concurrent admin progress stays canonical and received cannot regress', {
+  skip: !emulator,
+}, async (t) => {
+  const app = initializeApp({projectId: 'demo-wanderstamp-handler-tests'},
+    'lifecycle-' + randomUUID());
+  t.after(() => deleteApp(app));
+  const db = getFirestore(app);
+  const handlers = createPostcardHandlers(db, async () => {});
+  const {publicId} = await handlers.submitPostcard({data: fakeInput});
+  const snapshot = await db.collection('postcards').where('publicId', '==', publicId).get();
+  const privateRef = snapshot.docs[0].ref;
+  const publicRef = db.collection('postcardTracking').doc(publicId);
+  const advance = (stage) => handlers.managePostcard({auth,
+    data: {id: privateRef.id, action: 'progress', stage}});
+  await assert.rejects(advance('received'), {code: 'failed-precondition'});
+  const attempts = await Promise.allSettled([advance('writing'), advance('packed')]);
+  assert.equal(attempts[1].status, 'fulfilled');
+  if (attempts[0].status === 'rejected') assert.equal(attempts[0].reason.code, 'failed-precondition');
+  async function assertPair(status, stage) {
+    for (const ref of [privateRef, publicRef]) {
+      const card = await ref.get();
+      assert.equal(card.get('status'), status);
+      assert.equal(card.get('stage'), stage);
+    }
+  }
+  await assertPair('pending', 'packed');
+  await advance('sent');
+  await assert.rejects(advance('writing'), {code: 'failed-precondition'});
+  await assertPair('sent', 'sent');
+  await advance('received');
+  await assert.rejects(advance('sent'), {code: 'failed-precondition'});
+  await assertPair('received', 'received');
+  assert.equal((await privateRef.get()).get('receiptToken'), undefined);
+  await handlers.managePostcard({auth, data: {id: privateRef.id, action: 'delete'}});
+});

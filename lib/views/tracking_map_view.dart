@@ -4,7 +4,7 @@ import 'package:latlong2/latlong.dart';
 import '../models/postcard.dart';
 
 class WanderMap extends StatelessWidget {
-  final List<Postcard> postcards;
+  final List<PublicPostcard> postcards;
   final TileProvider tileProvider;
 
   WanderMap({super.key, required this.postcards, TileProvider? tileProvider})
@@ -87,7 +87,7 @@ class WanderMap extends StatelessWidget {
   }
 
   // 點擊標記顯示簡短資訊
-  void _showPostcardInfo(BuildContext context, Postcard p) {
+  void _showPostcardInfo(BuildContext context, PublicPostcard p) {
     showModalBottomSheet(
       context: context,
       builder: (context) => Container(
@@ -118,7 +118,6 @@ class WanderMap extends StatelessWidget {
               Text("Campaign: ${p.campaign}"),
             if (p.travelerNote != null && p.travelerNote!.isNotEmpty)
               Text("Traveler note: ${p.travelerNote}"),
-            Text("Recipient: ${p.receiverName}"),
             const SizedBox(height: 10),
             Text(
               "Status: ${p.status.toUpperCase()}",

@@ -20,8 +20,7 @@ const campaigns = new Set([
   'Seaside Story Series',
 ]);
 
-const stages = new Set(['requested', 'writing', 'packed', 'sent', 'received']);
-const statuses = new Set(['pending', 'sent', 'received']);
+const {decodeStage, statusFor} = require('./lifecycle');
 const reactions = new Set(['❤️', '😊', '🥹', '🌟']);
 
 /**
@@ -66,13 +65,12 @@ function publicPhoto(value) {
 
 /** @param {import('firebase-admin/firestore').DocumentData} data */
 function projectPostcard(data) {
-  const status = statuses.has(data.status) ? data.status : 'pending';
+  const stage = decodeStage(data.status, data.stage);
+  const status = statusFor(stage);
   /** @type {Record<string, unknown>} */
   const projection = {
     status,
-    stage: status === 'received' || status === 'sent'
-      ? status
-      : stages.has(data.stage) ? data.stage : 'requested',
+    stage,
     topic: topics.has(data.topic) ? data.topic : 'General',
   };
 

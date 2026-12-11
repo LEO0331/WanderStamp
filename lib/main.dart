@@ -64,7 +64,7 @@ class WanderStampApp extends StatelessWidget {
             builder: (_) => MainNavigator(
               tileProviderFactory: tileProviderFactory,
               initialIndex: 1,
-              initialTrackingQuery: RegExp(r'^W-[A-Z0-9]{4}$').hasMatch(code)
+              initialTrackingQuery: RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(code)
                   ? code
                   : '',
             ),
