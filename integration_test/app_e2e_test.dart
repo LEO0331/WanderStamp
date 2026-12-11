@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -8,6 +9,13 @@ import 'package:wander_stamp/models/postcard.dart';
 import 'package:wander_stamp/providers/auth_provider.dart';
 import 'package:wander_stamp/services/firebase_service.dart';
 import 'package:wander_stamp/widgets/success_dialog.dart';
+
+class OfflineTileProvider extends TileProvider {
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
+    return MemoryImage(TileProvider.transparentImage);
+  }
+}
 
 class MockFirebaseService extends Mock implements FirebaseService {}
 
@@ -23,16 +31,16 @@ void main() {
   final postcards = <Postcard>[
     Postcard(
       id: 'test-postcard-1-8A2C',
-      receiverName: 'Alice',
-      address: 'Taipei',
+      receiverName: 'Anonymous',
+      address: '',
       topic: 'Comfort (溫暖與安慰)',
       status: 'pending',
       requestDate: DateTime(2026, 4, 1),
     ),
     Postcard(
       id: 'test-postcard-2-9B7D',
-      receiverName: 'Bob',
-      address: 'Tokyo',
+      receiverName: 'Anonymous',
+      address: '',
       topic: 'Travel Story (旅行故事)',
       status: 'sent',
       stage: 'sent',
@@ -43,8 +51,8 @@ void main() {
     ),
     Postcard(
       id: 'request-id-1234',
-      receiverName: 'Charlie',
-      address: 'Berlin, Germany',
+      receiverName: 'Anonymous',
+      address: '',
       topic: 'Inspiration (勇氣與啟發)',
       status: 'pending',
       requestDate: DateTime(2026, 4, 3),
@@ -90,7 +98,7 @@ void main() {
   Widget buildApp() {
     return ChangeNotifierProvider<AuthProvider>.value(
       value: mockAuthProvider,
-      child: const WanderStampApp(),
+      child: WanderStampApp(tileProviderFactory: OfflineTileProvider.new),
     );
   }
 
@@ -106,7 +114,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('✈️ Sent'), findsOneWidget);
-    expect(find.textContaining('Alice'), findsOneWidget);
+    expect(find.text('W-8A2C'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Switch to Map'));
     await tester.pumpAndSettle();
@@ -197,7 +205,7 @@ void main() {
 
     await tester.tap(find.text('Open Tracking'));
     await tester.pump(const Duration(milliseconds: 600));
-    expect(find.textContaining('Charlie'), findsOneWidget);
+    expect(find.text('W-1234'), findsOneWidget);
   });
 
   testWidgets('e2e: tracking map/list toggle and sent-only filter', (
@@ -208,8 +216,8 @@ void main() {
 
     await tester.tap(find.text('Track'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Alice'), findsOneWidget);
-    expect(find.textContaining('Bob'), findsOneWidget);
+    expect(find.text('W-8A2C'), findsOneWidget);
+    expect(find.text('W-9B7D'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Switch to Map'));
     await tester.pumpAndSettle();
@@ -222,8 +230,8 @@ void main() {
 
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Bob'), findsOneWidget);
-    expect(find.textContaining('Alice'), findsNothing);
+    expect(find.text('W-9B7D'), findsOneWidget);
+    expect(find.text('W-8A2C'), findsNothing);
   });
 
   testWidgets('e2e: received flow rejects a public tracking code', (

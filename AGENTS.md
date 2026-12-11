@@ -8,7 +8,7 @@ Before writing code:
 
 1. Read this file, `README.md`, `feature_list.json`, and `progress.md`.
 2. Review the files and tests closest to the requested behavior. Treat Firestore rules and address privacy as security boundaries.
-3. Run `flutter pub get`, then the relevant test. Run `./init.sh` (or its four commands individually on Windows) before completing a feature.
+3. Run `flutter pub get --enforce-lockfile`, then the relevant test. Run `bash init.sh` (or its commands individually on Windows) before completing a feature.
 4. Check `git status --short`; preserve unrelated user changes.
 
 ## Working Rules
@@ -22,7 +22,7 @@ Before writing code:
 
 ## Repository Map
 
-- `lib/main.dart` and `lib/home_nav.dart`: application entry and navigation
+- `lib/main.dart` (`MainNavigator`): application entry and navigation
 - `lib/views/`: request, tracking, receipt, and admin screens
 - `lib/widgets/`: reusable presentation components
 - `lib/models/`: postcard data model
@@ -32,18 +32,13 @@ Before writing code:
 
 ## Verification Commands
 
-Run the full gate from a Bash-compatible shell:
+Run the local gate from a Bash-compatible shell:
 
 ```bash
-./init.sh
+bash init.sh
 ```
 
-The gate runs:
-
-- `flutter pub get`
-- `flutter analyze`
-- `flutter test`
-- `flutter build web`
+The shared CI workflow also runs the Chrome integration suite. See [Engineering guardrails](docs/engineering-guardrails.md) for exact commands, emulator isolation, static checks, and gate limitations. Never use production Firebase credentials for verification.
 
 For a focused change, run its closest test before the full gate. The web build is required for UI, routing, asset, dependency, or Firebase-bootstrap changes.
 
@@ -52,10 +47,10 @@ For a focused change, run its closest test before the full gate. The web build i
 A feature is done only when all apply:
 
 - Requested behavior and its focused tests are complete.
-- `flutter analyze`, `flutter test`, and any applicable `flutter build web` have passed.
+- The shared verification workflow (format, analysis, architecture rules, Flutter tests, backend lint/typecheck, dependency audit, mandatory emulator tests, Chrome journeys, and release build) has passed on the proposed revision.
 - Firebase access remains least-privilege and addresses remain private.
 - `feature_list.json` and `progress.md` contain the command results and remaining risks.
-- The repository is restartable: a later agent can begin from this guide and `./init.sh`.
+- The repository is restartable: a later agent can begin from this guide and `bash init.sh`.
 
 ## End of Session
 

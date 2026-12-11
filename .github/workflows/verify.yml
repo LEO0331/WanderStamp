@@ -1,0 +1,99 @@
+name: Engineering verification
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  flutter:
+    name: Flutter format, analysis and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.47.2'
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
+      - run: flutter analyze --no-pub
+      - name: Architecture rules and checker regression tests
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          python3 scripts/check_architecture.py
+      - run: flutter test --no-pub
+
+  backend:
+    name: Backend static checks, security and emulator tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Select runner Java 21
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - run: npm --prefix functions ci
+      - run: npm --prefix functions run lint
+      - run: npm --prefix functions run typecheck
+      - name: Dependency security gate (high and critical)
+        run: npm --prefix functions audit --audit-level=high
+      - name: Mandatory Firestore emulator tests (demo projects only)
+        run: |
+          java -version
+          npm exec --yes --package=firebase-tools@15.0.0 -- firebase --config firebase.ci.json emulators:exec --project demo-wanderstamp --only firestore "npm --prefix functions run test:ci"
+
+  browser:
+    name: Chrome integration journeys
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.47.2'
+      - run: flutter pub get --enforce-lockfile
+      - name: Run browser journeys against synthetic fixtures
+        run: |
+          set -euo pipefail
+          driver="$(command -v chromedriver || true)"
+          if [ -z "$driver" ]; then driver="$CHROMEWEBDRIVER/chromedriver"; fi
+          "$driver" --port=4444 > "$RUNNER_TEMP/chromedriver.log" 2>&1 &
+          driver_pid=$!
+          trap 'kill "$driver_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:4444/status >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4444/status >/dev/null
+          flutter drive --no-pub --driver=test_driver/integration_test.dart --target=integration_test/app_e2e_test.dart -d web-server --browser-name=chrome --headless
+
+  release:
+    name: Release web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.47.2'
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter build web --release --no-pub --base-href "/WanderStamp/"
