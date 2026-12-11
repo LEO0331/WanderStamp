@@ -40,7 +40,10 @@ async function migratePostcard(db, ref) {
       : source.createTime;
     const projection = projectPostcard({ ...data, trackingCode, requestDate });
 
-    const updates = { publicId: publicRef.id, trackingCode, requestDate };
+    const updates = {
+      publicId: publicRef.id, trackingCode, requestDate,
+      status: projection.status, stage: projection.stage,
+    };
     if (projection.status !== 'received') {
       const receiptToken = randomBytes(32).toString('base64url');
       const receiptHash = createHash('sha256').update(receiptToken).digest('hex');

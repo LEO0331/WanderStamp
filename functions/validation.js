@@ -1,7 +1,8 @@
 const {HttpsError} = require('firebase-functions/v2/https');
 const {coarseCoordinate, topics, campaigns} = require('./projection');
 
-const stages = new Set(['requested', 'writing', 'packed', 'sent', 'received']);
+const {stages: lifecycleStages} = require('./lifecycle');
+const stages = new Set(lifecycleStages);
 const statuses = new Set(['sent', 'received']);
 const reactions = new Set(['❤️', '😊', '🥹', '🌟']);
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;

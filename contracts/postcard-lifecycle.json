@@ -1,0 +1,192 @@
+{
+  "states": [
+    {
+      "stage": "requested",
+      "status": "pending"
+    },
+    {
+      "stage": "writing",
+      "status": "pending"
+    },
+    {
+      "stage": "packed",
+      "status": "pending"
+    },
+    {
+      "stage": "sent",
+      "status": "sent"
+    },
+    {
+      "stage": "received",
+      "status": "received"
+    }
+  ],
+  "legacy": [
+    {
+      "status": "pending",
+      "stage": "received",
+      "expected": "requested"
+    },
+    {
+      "status": "received",
+      "stage": "writing",
+      "expected": "received"
+    },
+    {
+      "status": "sent",
+      "stage": null,
+      "expected": "sent"
+    },
+    {
+      "status": null,
+      "stage": "packed",
+      "expected": "packed"
+    },
+    {
+      "status": "unknown",
+      "stage": "sent",
+      "expected": "requested"
+    },
+    {
+      "status": "pending",
+      "stage": 123,
+      "expected": "requested"
+    },
+    {
+      "status": "pending",
+      "stage": "writing",
+      "expected": "writing"
+    }
+  ],
+  "transitions": [
+    {
+      "from": "requested",
+      "to": "requested",
+      "allowed": true
+    },
+    {
+      "from": "requested",
+      "to": "writing",
+      "allowed": true
+    },
+    {
+      "from": "requested",
+      "to": "packed",
+      "allowed": true
+    },
+    {
+      "from": "requested",
+      "to": "sent",
+      "allowed": true
+    },
+    {
+      "from": "requested",
+      "to": "received",
+      "allowed": false
+    },
+    {
+      "from": "writing",
+      "to": "requested",
+      "allowed": false
+    },
+    {
+      "from": "writing",
+      "to": "writing",
+      "allowed": true
+    },
+    {
+      "from": "writing",
+      "to": "packed",
+      "allowed": true
+    },
+    {
+      "from": "writing",
+      "to": "sent",
+      "allowed": true
+    },
+    {
+      "from": "writing",
+      "to": "received",
+      "allowed": false
+    },
+    {
+      "from": "packed",
+      "to": "requested",
+      "allowed": false
+    },
+    {
+      "from": "packed",
+      "to": "writing",
+      "allowed": false
+    },
+    {
+      "from": "packed",
+      "to": "packed",
+      "allowed": true
+    },
+    {
+      "from": "packed",
+      "to": "sent",
+      "allowed": true
+    },
+    {
+      "from": "packed",
+      "to": "received",
+      "allowed": false
+    },
+    {
+      "from": "sent",
+      "to": "requested",
+      "allowed": false
+    },
+    {
+      "from": "sent",
+      "to": "writing",
+      "allowed": false
+    },
+    {
+      "from": "sent",
+      "to": "packed",
+      "allowed": false
+    },
+    {
+      "from": "sent",
+      "to": "sent",
+      "allowed": true
+    },
+    {
+      "from": "sent",
+      "to": "received",
+      "allowed": true
+    },
+    {
+      "from": "received",
+      "to": "requested",
+      "allowed": false
+    },
+    {
+      "from": "received",
+      "to": "writing",
+      "allowed": false
+    },
+    {
+      "from": "received",
+      "to": "packed",
+      "allowed": false
+    },
+    {
+      "from": "received",
+      "to": "sent",
+      "allowed": false
+    },
+    {
+      "from": "received",
+      "to": "received",
+      "allowed": true
+    }
+  ],
+  "requestKinds": [
+    "self",
+    "gift"
+  ]
+}
