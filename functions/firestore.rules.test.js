@@ -106,6 +106,10 @@ test('Firestore migration and client permissions', { skip }, async (t) => {
       await assertFails(deleteDoc(privateCard(client)));
       await assertFails(getDoc(doc(client, 'postcardReceipts', receiptHash)));
       await assertFails(getDoc(doc(client, 'postcardProjection', legacyRef.id)));
+      for (const name of ['postcardRequestOutcomes', 'postcardReceiptOutcomes', 'postcardFeedbackOutcomes']) {
+        await assertFails(getDoc(doc(client, name, 'synthetic')));
+        await assertFails(setDoc(doc(client, name, 'synthetic'), {ok: true}));
+      }
     }
   });
 });
