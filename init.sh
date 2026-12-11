@@ -11,6 +11,7 @@ flutter test --no-pub
 npm --prefix functions ci
 npm --prefix functions run lint
 npm --prefix functions run typecheck
+npm --prefix functions run test:mutations
 npm --prefix functions audit --audit-level=high
 npm exec --yes --package=firebase-tools@15.0.0 -- firebase --config firebase.ci.json emulators:exec --project demo-wanderstamp --only firestore "npm --prefix functions run test:ci"
 flutter build web --release --no-pub --base-href "/WanderStamp/"

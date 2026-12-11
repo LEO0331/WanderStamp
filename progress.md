@@ -94,3 +94,9 @@ Remaining risks: native platform builds and production Firebase integrations wer
 - PR A was verified by Actions run 48751015403 and merged into main. Added typed public/private postcard models, safe legacy decoding, typed request kinds, dedicated public/admin cards, collision-aware tracking, a canonical backend transition guard, shared contract fixtures and generated privacy checks.
 - Backend admin transitions allow forward preparation skips and direct shipment, require sent before received, and reject regressions. Legacy reads normalize status/stage without requiring a destructive migration.
 - Production Functions must be deployed separately to activate server-side transitions. No live project changes made. Latest PR B CI pending.
+
+## 2026-12-11 — PR C runtime reliability
+
+- PR B was merged at 8dbd7d7, but its full gate had not passed; inherited formatting/verification debt is not marked complete.
+- Added transactional request idempotency, receipt and feedback recovery, deterministic before/after-commit fault injection, bounded public reads, retry UI, privacy-safe telemetry, release manifest/budgets, independent live smoke verification, targeted mutation checks and a finite lifecycle model.
+- Verification pending on the PR head. No Firebase project, data, credentials, Rules deployment, TTL policy or repository settings changed. See docs/runtime-reliability.md for compatibility and rollout.
