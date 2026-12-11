@@ -15,10 +15,7 @@ class SuccessDialog extends StatelessWidget {
         : docId.toUpperCase();
     final base = Uri.base;
     final isHttp = base.scheme == 'http' || base.scheme == 'https';
-    final trackingRoute = Uri(
-      path: '/track',
-      queryParameters: {'code': docId},
-    );
+    final trackingRoute = Uri(path: '/track', queryParameters: {'code': docId});
     final deepLink = isHttp
         ? "${base.origin}${base.path}#$trackingRoute"
         : "#$trackingRoute";

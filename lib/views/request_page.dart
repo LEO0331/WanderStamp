@@ -90,21 +90,25 @@ class _RequestPageState extends State<RequestPage> {
     final String newDocId;
     try {
       final operationId = RequestAttempt.getOrCreate();
-      newDocId = await PublicFirebaseService().addRequest(
-        _nameController.text.trim(),
-        _addressController.text.trim(),
-        _selectedTopic!,
-        requestType: _isGift ? RequestKind.gift : RequestKind.self,
-        giftFromName: _isGift ? _giftFromController.text.trim() : null,
-        giftMessage: _isGift ? _giftMessageController.text.trim() : null,
-        campaign: _selectedCampaign,
-        operationId: operationId,
-      ).timeout(const Duration(seconds: 30));
+      newDocId = await PublicFirebaseService()
+          .addRequest(
+            _nameController.text.trim(),
+            _addressController.text.trim(),
+            _selectedTopic!,
+            requestType: _isGift ? RequestKind.gift : RequestKind.self,
+            giftFromName: _isGift ? _giftFromController.text.trim() : null,
+            giftMessage: _isGift ? _giftMessageController.text.trim() : null,
+            campaign: _selectedCampaign,
+            operationId: operationId,
+          )
+          .timeout(const Duration(seconds: 30));
       RequestAttempt.complete(operationId);
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      _showError("Outcome unknown. Retry with the same details to avoid duplicates.");
+      _showError(
+        "Outcome unknown. Retry with the same details to avoid duplicates.",
+      );
       return;
     }
     if (!mounted) return;

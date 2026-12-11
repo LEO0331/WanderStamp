@@ -128,7 +128,8 @@ class _TrackingPageState extends State<TrackingPage> {
       return p.shortId.endsWith(code);
     }).toList();
     final filteredData = candidates.where((p) {
-      return !_showOnlySentOrReceived || p.lifecycle.index >= JourneyStage.sent.index;
+      return !_showOnlySentOrReceived ||
+          p.lifecycle.index >= JourneyStage.sent.index;
     }).toList();
 
     final topicStats = <String, int>{};

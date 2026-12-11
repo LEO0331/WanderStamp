@@ -18,11 +18,7 @@ void main() {
 
   group('TrackingPage Widget Tests', () {
     final testPostcards = [
-      PublicPostcard(
-        id: 'id1',
-        topic: 'Topic1',
-        lifecycle: JourneyStage.sent,
-      ),
+      PublicPostcard(id: 'id1', topic: 'Topic1', lifecycle: JourneyStage.sent),
       PublicPostcard(
         id: 'id2',
         topic: 'Topic2',
@@ -69,25 +65,28 @@ void main() {
     });
 
     testWidgets('short code collisions require a full ID', (tester) async {
-      when(
-        () => mockFirebaseService.getPublicPostcards(),
-      ).thenAnswer((_) => Stream.value([
-        const PublicPostcard(
-          id: 'first-AB12',
-          topic: 'First',
-          lifecycle: JourneyStage.sent,
-        ),
-        const PublicPostcard(
-          id: 'second-AB12',
-          topic: 'Second',
-          lifecycle: JourneyStage.sent,
-        ),
-      ]));
+      when(() => mockFirebaseService.getPublicPostcards()).thenAnswer(
+        (_) => Stream.value([
+          const PublicPostcard(
+            id: 'first-AB12',
+            topic: 'First',
+            lifecycle: JourneyStage.sent,
+          ),
+          const PublicPostcard(
+            id: 'second-AB12',
+            topic: 'Second',
+            lifecycle: JourneyStage.sent,
+          ),
+        ]),
+      );
       await tester.pumpWidget(const MaterialApp(home: TrackingPage()));
       await tester.pump();
       await tester.enterText(find.byType(TextField), 'W-AB12');
       await tester.pump();
-      expect(find.text('Multiple matching codes. Use the full tracking ID.'), findsOneWidget);
+      expect(
+        find.text('Multiple matching codes. Use the full tracking ID.'),
+        findsOneWidget,
+      );
       expect(find.text('W-AB12'), findsNWidgets(2));
       await tester.enterText(find.byType(TextField), 'second-AB12');
       await tester.pump();
