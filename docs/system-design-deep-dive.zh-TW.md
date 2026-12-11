@@ -11,7 +11,7 @@ WanderStamp 是一個 Flutter Web 應用，包含一條公開使用者流程與�
 
 - 前端與執行環境：Flutter Web（`lib/main.dart`）
 - 狀態管理：`provider`（`AuthProvider`）
-- 資料與身份驗證：Firebase Firestore + Firebase Auth（`FirebaseService`、`AuthProvider`）
+- 資料與身份驗證：Firebase Firestore + Firebase Auth + callable Cloud Functions（`FirebaseService`、`AuthProvider`）
 
 目前架構的核心目標：在單一前端程式碼基底下，以最小後端維運成本快速迭代。
 
@@ -24,8 +24,14 @@ flowchart LR
   U["Public User"] --> FW["Flutter Web App"]
   A["Admin User"] --> FW
   FW --> AUTH["Firebase Auth"]
-  FW --> DB["Firestore: postcards collection"]
-  DB --> FW
+  FW --> PUB["Firestore: postcardTracking (public reads)"]
+  FW --> PRIV["Firestore: postcards (admin reads)"]
+  FW --> CF["Callable Functions: validated writes"]
+  CF --> PUB
+  CF --> PRIV
+  CF --> IDX["Private credential and rate-limit indexes"]
+  RULES["Firestore Security Rules"] -. read authorization .-> PUB
+  RULES -. admin claim .-> PRIV
 ```
 
 主要邊界：
@@ -34,7 +40,7 @@ flowchart LR
 - `views/*`：頁面層互動與 UI 編排。
 - `widgets/*`：可重用元件。
 - `services/firebase_service.dart`：資料存取邊界。
-- `models/postcard.dart`：Firestore 文件對應的型別化領域模型。
+- `models/postcard.dart`：共用讀取模型；公開與私有型別尚未拆分，目前由後端投影與 Firestore Rules 保護隱私。
 
 ---
 
@@ -101,7 +107,7 @@ flowchart LR
 
 目前選擇：
 
-- `AuthProvider` 監聽 `authStateChanges()`，並暴露 `isAdmin`。
+- `AuthProvider` 監聽 `idTokenChanges()`，驗證 `admin` custom claim 後暴露 `isAdmin`；Functions 與 Firestore Rules 獨立驗證權限。
 
 選擇原因：
 
@@ -120,27 +126,15 @@ flowchart LR
 
 ## 4) 資料結構：為什麼這樣選，而不是其他做法
 
-## 4.1 Firestore 結構：單一 `postcards` collection、每張明信片一份文件
+## 4.1 Firestore 結構：私有資料與公開投影
 
-目前選擇：
+- `postcards`：完整私有資料，僅管理者可讀。
+- `postcardTracking`：公開欄位白名單投影，使用獨立公開 ID 與追蹤短碼，不包含收件人姓名、地址或收件憑證。
+- `postcardProjection`、`postcardReceipts`、`postcardFeedbackTokens`、`postcardRateLimits`：私有索引與憑證。
+- 所有應用寫入由 callable Functions 驗證並執行；建立使用批次寫入，狀態與憑證更新使用交易。Firestore Rules 禁止前端直接寫入。
+- 公開座標經粗略化處理，公開回饋需要同意。收件憑證僅能使用一次，回饋憑證獨立且有效一小時。
 
-- 扁平化 collection，一份文件包含完整生命週期欄位。
-
-選擇原因：
-
-- 追蹤頁與管理頁讀取路徑簡單。
-- 前端更新單一文件直覺易維護。
-
-替代方案：
-
-- 拆 collection（`requests`、`journey_events`、`receipts`）。
-- 每張明信片設 subcollection（`postcards/{id}/events/*`，偏事件溯源）。
-- 改用關聯式資料庫（Cloud SQL / Supabase）做正規化表結構。
-
-取捨：
-
-- 扁平文件優勢在開發速度與查詢簡潔。
-- 若偏重事件分析、歷史追溯與強正規化，事件/子集合模型更合適。
+取捨：公開投影實現最小權限讀取，但增加交易一致性與資料遷移成本。正式環境切換見 [安全部署手冊](security-rollout.md)。
 
 ## 4.2 `Postcard` 模型：型別化單一模型 + 可空（nullable）擴充欄位
 
@@ -151,7 +145,7 @@ flowchart LR
 選擇原因：
 
 - 比 `Map<String, dynamic>` 更安全。
-- 可漸進擴充生命週期欄位，不需同時維護多組模型遷移。
+- 可漸進擴充生命週期欄位，但尚未在編譯期限制狀態組合或區分公開與私有模型。
 
 替代方案：
 
@@ -224,25 +218,11 @@ flowchart LR
 
 - 現行避免寫入協調成本，但每次渲染都要重算。
 
-## 4.6 短碼查詢：以文件 ID 後綴比對
+## 4.6 追蹤短碼與相容性
 
-目前選擇：
-
-- `getPostcardByShortId` 取回集合後掃描 `doc.id` 後綴。
-
-選擇原因：
-
-- 無需新增欄位即可快速上線。
-
-替代方案：
-
-- 持久化且可索引的 `shortId` 欄位（`W-XXXX`），用等值查詢。
-- 另建 lookup collection（shortId -> docId）。
-
-取捨：
-
-- 現行做法簡單但 O(n)，且資料量增大時有碰撞與延遲風險。
-- 可索引 `shortId` 在可預期延遲與擴展性上更佳。
+- 公開投影保存 `trackingCode`；舊資料可使用公開文件 ID 後綴。
+- 追蹤頁在公開串流上依短碼或完整 ID 過濾。短碼不是唯一識別鍵，也不能授權收件確認。
+- 分頁、索引查詢與明確碰撞處理仍為後續改進項目。
 
 ---
 
@@ -270,12 +250,12 @@ flowchart LR
 
 ## 6) 深度訪談問題準備（含建議答題重點）
 
-## Q1：為何用 Firestore 單集合，而非正規化/事件模型？
+## Q1：為何拆分私有資料與公開投影，而非正規化/事件模型？
 
 答題重點：
 
-- 當時優先目標是產品速度與簡單讀路徑。
-- 一張明信片一份文件可降低前端 join 複雜度。
+- 保留簡單讀取路徑，同時隔離敏感收件資料。
+- 公開欄位投影讓追蹤頁不需讀取私有文件。
 - 接受適度反正規化；當分析/歷史深度提升時再演進至事件子集合。
 
 ## Q2：為何統計與佇列在前端算？
@@ -298,7 +278,7 @@ flowchart LR
 
 答題重點：
 
-- 新增顯式 `shortId` 欄位與唯一性策略。
+- 對既有 `trackingCode` 或新的唯一識別鍵加入明確碰撞處理策略。
 - 改為索引等值查詢，移除全量掃描。
 - 可加碰撞重試與監控指標。
 
@@ -306,9 +286,9 @@ flowchart LR
 
 答題重點：
 
-- 管理者操作必須經 Firebase Auth。
-- 公開流程可提交/確認，但需依規則限制。
-- 真正的權限控制以 Firestore Security Rules 為準，不只靠 client 檢查。
+- 管理者操作必須驗證 Firebase Auth 的 `admin` custom claim。
+- 公開提交與收件確認由 callable Functions 驗證輸入、頻率限制與個別憑證。
+- Firestore Security Rules 限制讀取並拒絕前端寫入；Functions 負責寫入授權與公開投影。
 
 ## Q6：最大擴展風險與第一步改善是什麼？
 
@@ -328,10 +308,14 @@ flowchart LR
 
 ## 7) 建議演進路徑（低風險順序）
 
-1. 新增 `shortId` 欄位並改用索引查詢。
+1. 加入追蹤碼碰撞處理與索引查詢。
 2. 將主題統計移至預聚合集合。
 3. 為公開追蹤頁加入分頁/視窗化讀取。
 4. 僅在變更壓力高的區塊導入 repository 抽象。
 5. 若時間軸/審計需求上升，再加事件子集合模型。
 
 此順序可在維持既有行為的前提下，先解決擴展性風險最高的部分。
+
+## 8) 驗證流程
+
+參考 [Engineering guardrails](engineering-guardrails.md)。PR 與部署共用必要驗證流程；正式 Firebase 部署狀態須另外確認。

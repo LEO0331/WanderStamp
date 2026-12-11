@@ -86,3 +86,5 @@ Remaining risks: native platform builds and production Firebase integrations wer
 - Added initial strict checked JSDoc for rateLimit.js and source-level architecture import rules. Browser map tiles use offline fixtures.
 - Verification is pending on GitHub Actions; no local Flutter/Firestore execution was performed via GitHub MCP. Leave feature in progress until all required gates pass.
 - Branch protection and production Firebase changes are explicitly excluded. See docs/engineering-guardrails.md.
+
+- First CI run (ce97c76): backend lint, initial rate limiter typecheck, npm audit (0 vulnerabilities), and all 11 emulator/backend tests passed. Formatting failed on pre-existing test/views/tracking_page_test.dart; corrected the file without bypassing the gate. Updated architecture docs, removed unused HomeNav and legacy Postcard.toMap, and expanded checked JSDoc to projection.js. Final revision verification pending.

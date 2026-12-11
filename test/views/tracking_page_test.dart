@@ -18,36 +18,50 @@ void main() {
 
   group('TrackingPage Widget Tests', () {
     final testPostcards = [
-      Postcard(id: 'id1', receiverName: 'Alice', address: 'Add1', topic: 'Topic1', status: 'sent'),
-      Postcard(id: 'id2', receiverName: 'Bob', address: 'Add2', topic: 'Topic2', status: 'pending'),
+      Postcard(
+        id: 'id1',
+        receiverName: 'Alice',
+        address: 'Add1',
+        topic: 'Topic1',
+        status: 'sent',
+      ),
+      Postcard(
+        id: 'id2',
+        receiverName: 'Bob',
+        address: 'Add2',
+        topic: 'Topic2',
+        status: 'pending',
+      ),
     ];
 
-    testWidgets('should display stats and list of postcards', (WidgetTester tester) async {
-      when(() => mockFirebaseService.getPublicPostcards())
-          .thenAnswer((_) => Stream.value(testPostcards));
+    testWidgets('should display stats and list of postcards', (
+      WidgetTester tester,
+    ) async {
+      when(
+        () => mockFirebaseService.getPublicPostcards(),
+      ).thenAnswer((_) => Stream.value(testPostcards));
 
-      await tester.pumpWidget(const MaterialApp(
-        home: TrackingPage(),
-      ));
+      await tester.pumpWidget(const MaterialApp(home: TrackingPage()));
 
       // Wait for StreamBuilder
       await tester.pump();
 
       expect(find.text("✈️ Sent"), findsOneWidget);
       // Removed unstable check for "1"
-      
+
       expect(find.byType(PostcardCard), findsNWidgets(2));
       expect(find.text("To: Alice"), findsOneWidget);
       expect(find.text("To: Bob"), findsOneWidget);
     });
 
-    testWidgets('should filter list based on search query', (WidgetTester tester) async {
-       when(() => mockFirebaseService.getPublicPostcards())
-          .thenAnswer((_) => Stream.value(testPostcards));
+    testWidgets('should filter list based on search query', (
+      WidgetTester tester,
+    ) async {
+      when(
+        () => mockFirebaseService.getPublicPostcards(),
+      ).thenAnswer((_) => Stream.value(testPostcards));
 
-      await tester.pumpWidget(const MaterialApp(
-        home: TrackingPage(),
-      ));
+      await tester.pumpWidget(const MaterialApp(home: TrackingPage()));
       await tester.pump();
 
       // Search for Alice
@@ -59,12 +73,11 @@ void main() {
     });
 
     testWidgets('should filter based on switch', (WidgetTester tester) async {
-       when(() => mockFirebaseService.getPublicPostcards())
-          .thenAnswer((_) => Stream.value(testPostcards));
+      when(
+        () => mockFirebaseService.getPublicPostcards(),
+      ).thenAnswer((_) => Stream.value(testPostcards));
 
-      await tester.pumpWidget(const MaterialApp(
-        home: TrackingPage(),
-      ));
+      await tester.pumpWidget(const MaterialApp(home: TrackingPage()));
       await tester.pump();
 
       // Only show sent/received

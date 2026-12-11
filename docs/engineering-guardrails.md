@@ -11,8 +11,8 @@ limited Pages permissions and App Check site-key configuration.
 - Flutter 3.47.2: locked dependency resolution, Dart formatting, analyzer,
   architecture checker and unit/widget tests.
 - Node 22: lockfile install, ESLint correctness checks, initial strict
-  TypeScript checkJs coverage of rateLimit.js, and npm audit (high/critical).
-  The other backend modules are linted but are not yet under checkJs.
+  TypeScript checkJs coverage of rateLimit.js and projection.js, and npm audit (high/critical).
+  The other backend modules are linted but are not yet under checkJs. The npm audit gate covers the backend lockfile, not Dart advisories or tool-only transitive packages.
 - Local Firestore emulator: separate firebase.ci.json, loopback only,
   demo-wanderstamp project, isolated synthetic test projects. test:ci rejects
   a missing/non-loopback emulator; it must not silently skip the rules,

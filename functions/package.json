@@ -10,7 +10,7 @@
     "test": "node --test",
     "test:ci": "node scripts/require-emulator.js && node --test",
     "lint": "npm exec --yes --package=eslint@9.39.1 -- eslint .",
-    "typecheck": "npm exec --yes --package=typescript@5.9.3 -- tsc --allowJs --checkJs --noEmit --strict --skipLibCheck --target es2022 --module node16 rateLimit.js"
+    "typecheck": "npm exec --yes --package=typescript@5.9.3 -- tsc --allowJs --checkJs --noEmit --strict --skipLibCheck --target es2022 --module node16 rateLimit.js projection.js"
   },
   "dependencies": {
     "firebase-admin": "14.5.1",
