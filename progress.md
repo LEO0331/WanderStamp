@@ -2,8 +2,8 @@
 
 ## Current State
 
-**Last Updated:** 2026-11-16
-**Active Feature:** None. Security hardening is implemented and locally verified. See the latest entry for the production cutover.
+**Last Updated:** 2026-12-11
+**Active Feature:** PR A — engineering guardrails (in progress; CI evidence pending).
 
 ## What's Done
 
@@ -79,3 +79,12 @@ Remaining risks: native platform builds and production Firebase integrations wer
 - Pinned Flutter and GitHub Actions and isolated Pages deployment permissions.
 - Verification passed for `flutter pub get`, `flutter analyze --no-pub`, all 66 Flutter tests, release Web build with the Pages base path, and all 11 tests against the local Firestore Emulator. `actionlint`, npm audit, and `git diff --check` also passed.
 - Firebase production configuration and data require a coordinated cutover before merging into `main`. Existing short codes still track postcards. The operator must send new private confirmation links to recipients who only have a legacy code. Native builds and live smoke tests remain unverified. See [the rollout runbook](docs/security-rollout.md).
+
+## 2026-12-11 — PR A engineering guardrails
+
+- Added a reusable verification workflow for PRs and Pages deployments, including mandatory isolated emulator tests, static checks, npm security audit, browser journeys, and release compilation.
+- Added initial strict checked JSDoc for rateLimit.js and source-level architecture import rules. Browser map tiles use offline fixtures.
+- Verification is pending on GitHub Actions; no local Flutter/Firestore execution was performed via GitHub MCP. Leave feature in progress until all required gates pass.
+- Branch protection and production Firebase changes are explicitly excluded. See docs/engineering-guardrails.md.
+
+- First CI run (ce97c76): backend lint, initial rate limiter typecheck, npm audit (0 vulnerabilities), and all 11 emulator/backend tests passed. Formatting failed on pre-existing test/views/tracking_page_test.dart; corrected the file without bypassing the gate. Updated architecture docs, removed unused HomeNav and legacy Postcard.toMap, and expanded checked JSDoc to projection.js. Final revision verification pending.

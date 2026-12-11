@@ -5,6 +5,7 @@ const {HttpsError} = require('firebase-functions/v2/https');
 
 const hourMs = 60 * 60 * 1000;
 
+/** @param {import('firebase-functions/v2/https').CallableRequest['rawRequest']} request */
 function clientAddress(request) {
   // The default Google load balancer appends the connecting IP and its own IP.
   // Use the trusted suffix of the forwarded chain, ignoring client-supplied entries.
@@ -15,7 +16,17 @@ function clientAddress(request) {
   return new URL('http://[' + address + ']').hostname;
 }
 
+/**
+ * @param {import('firebase-admin/firestore').Firestore} db
+ * @param {() => string} getKey
+ * @param {() => number} [now]
+ */
 function createRateLimiter(db, getKey, now = Date.now) {
+  /**
+   * @param {string} scope
+   * @param {import('firebase-functions/v2/https').CallableRequest} request
+   * @param {number} max
+   */
   return async (scope, request, max) => {
     const secret = getKey();
     if (typeof secret !== 'string' || secret.length < 32) {

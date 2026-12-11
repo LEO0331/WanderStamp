@@ -24,16 +24,22 @@ const stages = new Set(['requested', 'writing', 'packed', 'sent', 'received']);
 const statuses = new Set(['pending', 'sent', 'received']);
 const reactions = new Set(['❤️', '😊', '🥹', '🌟']);
 
+/**
+ * @param {unknown} value
+ * @param {number} maxLength
+ */
 function publicText(value, maxLength) {
   if (typeof value !== 'string') return '';
   return value.trim().slice(0, maxLength);
 }
 
+/** @param {unknown} value */
 function coarseCoordinate(value) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   return Math.round(value * 4) / 4 || 0;
 }
 
+/** @param {unknown} value */
 function publicCity(value) {
   const city = publicText(value, 120);
   // The old geocoder fallback stored an exact coordinate pair as the label.
@@ -43,6 +49,7 @@ function publicCity(value) {
   return city;
 }
 
+/** @param {unknown} value */
 function publicPhoto(value) {
   const photo = publicText(value, 2048);
   if (!photo) return '';
@@ -57,8 +64,10 @@ function publicPhoto(value) {
   return '';
 }
 
+/** @param {import('firebase-admin/firestore').DocumentData} data */
 function projectPostcard(data) {
   const status = statuses.has(data.status) ? data.status : 'pending';
+  /** @type {Record<string, unknown>} */
   const projection = {
     status,
     stage: status === 'received' || status === 'sent'

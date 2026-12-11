@@ -11,7 +11,7 @@ Current stack:
 
 - Frontend/runtime: Flutter Web (`lib/main.dart`)
 - State: `provider` (`AuthProvider`)
-- Data/auth: Firebase Firestore + Firebase Auth (`FirebaseService`, `AuthProvider`)
+- Data/auth: Firebase Firestore + Firebase Auth + callable Cloud Functions (`FirebaseService`, `AuthProvider`)
 
 Design goal in current architecture: ship quickly with a single client codebase and minimal backend operations.
 
@@ -24,8 +24,14 @@ flowchart LR
   U["Public User"] --> FW["Flutter Web App"]
   A["Admin User"] --> FW
   FW --> AUTH["Firebase Auth"]
-  FW --> DB["Firestore: postcards collection"]
-  DB --> FW
+  FW --> PUB["Firestore: postcardTracking (public reads)"]
+  FW --> PRIV["Firestore: postcards (admin reads)"]
+  FW --> CF["Callable Functions: validated writes"]
+  CF --> PUB
+  CF --> PRIV
+  CF --> IDX["Private credential and rate-limit indexes"]
+  RULES["Firestore Security Rules"] -. read authorization .-> PUB
+  RULES -. admin claim .-> PRIV
 ```
 
 Key boundaries:
@@ -34,7 +40,7 @@ Key boundaries:
 - `views/*`: route-level interaction and UI orchestration.
 - `widgets/*`: reusable UI blocks.
 - `services/firebase_service.dart`: data access boundary.
-- `models/postcard.dart`: typed domain schema for Firestore documents.
+- `models/postcard.dart`: shared read model for Firestore documents. Public/private model separation is planned; public reads currently rely on the server-side projection and Security Rules.
 
 ---
 
@@ -101,7 +107,7 @@ Tradeoff:
 
 Chosen:
 
-- `AuthProvider` listens to `authStateChanges()` and exposes `isAdmin`.
+- `AuthProvider` listens to `idTokenChanges()`, verifies the `admin` custom claim, and exposes `isAdmin`. Callable Functions and Firestore Rules enforce the claim independently.
 
 Why:
 
@@ -120,27 +126,20 @@ Tradeoff:
 
 ## 4) Data Structures: Why This vs Alternatives
 
-## 4.1 Firestore schema: one `postcards` collection, one document per postcard
+## 4.1 Firestore schema: private source and public projection
 
 Chosen structure:
 
-- Flat collection with all lifecycle fields in one document.
-
-Why chosen:
-
-- Simple reads for tracker and admin list.
-- Straightforward client updates to single record.
-
-Alternatives:
-
-- Split collections (`requests`, `journey_events`, `receipts`).
-- Subcollection per postcard (`postcards/{id}/events/*`) event-sourcing style.
-- Relational DB (Cloud SQL/Supabase) with normalized tables.
+- `postcards`: private source documents, readable only by administrators.
+- `postcardTracking`: allowlisted public projections with independent public IDs and tracking codes; no recipient name, address, or receipt credential.
+- Private indexes and credentials: `postcardProjection`, `postcardReceipts`, `postcardFeedbackTokens`, and `postcardRateLimits`.
+- All application writes pass through validated callable Functions. Creation is batched; lifecycle changes and receipt/feedback consumption use transactions. Client writes are denied by the Firestore Rules.
+- Public coordinates are coarsened; feedback publication requires consent. Receipt tokens are single-use, with a separate one-hour feedback credential.
 
 Tradeoff:
 
-- Flat docs optimize development speed and query simplicity.
-- Event-heavy analytics/history and strict normalization would favor event/subcollection model.
+- Projection duplication enables least-privilege reads at the cost of atomic update coordination and migration complexity.
+- Future event subcollections or relational models may be appropriate for richer history and analytics. See the [rollout runbook](security-rollout.md) for production deployment requirements.
 
 ## 4.2 `Postcard` as typed immutable model with nullable optional fields
 
@@ -151,7 +150,7 @@ Chosen structure:
 Why chosen:
 
 - Stronger than raw `Map<String, dynamic>`.
-- Handles incremental lifecycle enrichment without migrations across multiple classes.
+- Handles incremental lifecycle enrichment; it does not enforce lifecycle combinations or distinguish public/private records at compile time.
 
 Alternatives:
 
@@ -224,25 +223,11 @@ Tradeoff:
 
 - Current method avoids write-time coordination but recalculates every render path.
 
-## 4.6 Short ID lookup by suffix match
+## 4.6 Tracking lookup and compatibility
 
-Chosen structure:
-
-- `getPostcardByShortId` fetches collection and scans `doc.id` suffix.
-
-Why chosen:
-
-- No extra field needed; easy to ship.
-
-Alternatives:
-
-- Persist indexed `shortId` field (`W-XXXX`) and query with equality.
-- Dedicated lookup collection mapping shortId -> docId.
-
-Tradeoff:
-
-- Current scan is simple but O(n) and collision-prone as volume grows.
-- Indexed shortId is better for scale and predictable latency.
+- The projection stores a `trackingCode`; the model falls back to a public document ID suffix for legacy data.
+- The tracking view filters the public stream by code or full ID. The short code is not a unique durable identifier and cannot authorize receipt confirmation.
+- Bounded queries, explicit collision handling, and indexed lookup remain future work.
 
 ---
 
@@ -258,7 +243,7 @@ Known limits:
 
 - Client-side aggregation/filtering may not scale well.
 - Singleton service pattern can constrain modularity at larger team size.
-- Suffix scan lookup is operationally weak under high volume.
+- Client-side tracking lookup is operationally weak under high volume.
 
 When to evolve:
 
@@ -270,12 +255,12 @@ When to evolve:
 
 ## 6) Deep Dive Question Prep (with Expected Talking Points)
 
-## Q1: Why Firestore single-collection instead of normalized/event model?
+## Q1: Why separate private records and public projections instead of a normalized/event model?
 
 Answer points:
 
-- We optimized for product speed and simple read paths.
-- One document per postcard reduces join complexity in client.
+- We optimize for simple read paths while separating sensitive recipient data.
+- An allowlisted projection permits public tracking without granting access to private source records.
 - We accept denormalization and would migrate to event subcollections when analytics/history depth justifies it.
 
 ## Q2: Why compute stats and queue on client?
@@ -298,7 +283,7 @@ Answer points:
 
 Answer points:
 
-- Add explicit `shortId` field with uniqueness policy.
+- Reserve the existing `trackingCode` or introduce an unambiguous indexed identifier with an explicit collision policy.
 - Query by indexed equality instead of collection scan.
 - Optionally add retry-on-collision generation and monitor collision metrics.
 
@@ -306,9 +291,9 @@ Answer points:
 
 Answer points:
 
-- Admin actions require Firebase Auth.
-- Public flows can submit/confirm with constrained rule paths.
-- Security rules are the authoritative guardrail, not only client checks.
+- Admin actions require the Firebase Auth admin custom claim.
+- Public submissions and confirmations use callable Functions with validation, rate limits and scoped credentials.
+- Firestore Rules enforce reads and deny client writes; Functions enforce business authorization and privacy projections.
 
 ## Q6: Biggest scaling risks and first remediation steps?
 
@@ -328,10 +313,14 @@ Answer points:
 
 ## 7) Recommended Evolution Path (Low-Risk Sequence)
 
-1. Add `shortId` field + indexed lookup query.
+1. Add explicit collision handling and indexed tracking lookup.
 2. Move topic stats to pre-aggregated collection.
 3. Add pagination/windowing for public tracker.
 4. Introduce repository abstraction only where change pressure is real.
 5. Add event subcollection if timeline/audit requirements grow.
 
 This sequence preserves current behavior while addressing highest leverage scaling risks first.
+
+## 8) Verification
+
+See [Engineering guardrails](engineering-guardrails.md). PR and deployment verification share the same required workflow. Production deployment status is separate from repository verification.

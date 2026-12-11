@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import '../services/firebase_service.dart';
 import '../models/postcard.dart';
 import '../widgets/postcard_card.dart';
@@ -9,7 +10,13 @@ import 'tracking_map_view.dart';
 class TrackingPage extends StatefulWidget {
   final String initialSearchQuery;
 
-  const TrackingPage({super.key, this.initialSearchQuery = ""});
+  final TileProvider Function()? tileProviderFactory;
+
+  const TrackingPage({
+    super.key,
+    this.initialSearchQuery = "",
+    this.tileProviderFactory,
+  });
 
   @override
   State<TrackingPage> createState() => _TrackingPageState();
@@ -61,7 +68,10 @@ class _TrackingPageState extends State<TrackingPage> {
 
           // 如果切換到地圖模式
           if (_isMapView) {
-            return WanderMap(postcards: allData);
+            return WanderMap(
+              postcards: allData,
+              tileProvider: widget.tileProviderFactory?.call(),
+            );
           }
 
           // 否則顯示列表模式（包含統計與搜尋）

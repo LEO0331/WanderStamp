@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
 import 'app_check_bootstrap.dart';
@@ -33,7 +34,9 @@ void main() async {
 }
 
 class WanderStampApp extends StatelessWidget {
-  const WanderStampApp({super.key});
+  final TileProvider Function()? tileProviderFactory;
+
+  const WanderStampApp({super.key, this.tileProviderFactory});
 
   @override
   Widget build(BuildContext context) {
@@ -59,6 +62,7 @@ class WanderStampApp extends StatelessWidget {
           final code = route?.queryParameters['code'] ?? '';
           return MaterialPageRoute(
             builder: (_) => MainNavigator(
+              tileProviderFactory: tileProviderFactory,
               initialIndex: 1,
               initialTrackingQuery: RegExp(r'^W-[A-Z0-9]{4}$').hasMatch(code)
                   ? code
@@ -77,6 +81,7 @@ class WanderStampApp extends StatelessWidget {
 
         return MaterialPageRoute(
           builder: (_) => MainNavigator(
+            tileProviderFactory: tileProviderFactory,
             initialIndex: initialTab,
             initialTrackingQuery: initialTrackQuery,
           ),
@@ -89,11 +94,13 @@ class WanderStampApp extends StatelessWidget {
 class MainNavigator extends StatefulWidget {
   final int initialIndex;
   final String initialTrackingQuery;
+  final TileProvider Function()? tileProviderFactory;
 
   const MainNavigator({
     super.key,
     this.initialIndex = 0,
     this.initialTrackingQuery = "",
+    this.tileProviderFactory,
   });
 
   @override
@@ -110,7 +117,10 @@ class _MainNavigatorState extends State<MainNavigator> {
     _idx = widget.initialIndex;
     _pages = [
       const RequestPage(),
-      TrackingPage(initialSearchQuery: widget.initialTrackingQuery),
+      TrackingPage(
+        initialSearchQuery: widget.initialTrackingQuery,
+        tileProviderFactory: widget.tileProviderFactory,
+      ),
       const ReceivedConfirmationPage(),
     ];
   }

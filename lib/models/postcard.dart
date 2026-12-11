@@ -91,32 +91,6 @@ class Postcard {
     );
   }
 
-  Map<String, dynamic> toMap() {
-    return {
-      'receiverName': receiverName,
-      'address': address,
-      'topic': topic,
-      'requestType': requestType,
-      'giftFromName': giftFromName,
-      'giftMessage': giftMessage,
-      'campaign': campaign,
-      'status': status,
-      'stage': stage,
-      'requestDate': requestDate ?? FieldValue.serverTimestamp(),
-      'sentDate': sentDate,
-      // --- 寫入新增欄位 ---
-      'lat': lat,
-      'lng': lng,
-      'sentCity': sentCity,
-      'travelerNote': travelerNote,
-      'travelerPhotoUrl': travelerPhotoUrl,
-      'etaDays': etaDays,
-      'recipientReaction': recipientReaction,
-      'recipientMessage': recipientMessage,
-      'showOnWall': showOnWall,
-    };
-  }
-
   static String _deriveStage(String status) {
     switch (status) {
       case 'received':

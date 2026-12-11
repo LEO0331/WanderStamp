@@ -88,54 +88,6 @@ void main() {
       },
     );
 
-    test('Postcard.toMap should return a valid map', () {
-      final now = DateTime.now();
-      final postcard = Postcard(
-        id: 'test-id',
-        receiverName: 'Leo',
-        address: '123 Main St',
-        topic: 'Snow',
-        requestType: 'gift',
-        giftFromName: 'Maya',
-        giftMessage: 'Happy birthday!',
-        campaign: 'Taiwan Cafe Week',
-        status: 'pending',
-        stage: 'writing',
-        requestDate: now,
-        lat: 35.6895,
-        lng: 139.6917,
-        sentCity: 'Tokyo, Japan',
-        travelerNote: 'Preparing a note.',
-        travelerPhotoUrl: 'https://example.com/p.jpg',
-        etaDays: 5,
-        recipientReaction: '😊',
-        recipientMessage: 'Thanks!',
-        showOnWall: true,
-      );
-
-      final map = postcard.toMap();
-
-      expect(map['receiverName'], 'Leo');
-      expect(map['address'], '123 Main St');
-      expect(map['topic'], 'Snow');
-      expect(map['requestType'], 'gift');
-      expect(map['giftFromName'], 'Maya');
-      expect(map['giftMessage'], 'Happy birthday!');
-      expect(map['campaign'], 'Taiwan Cafe Week');
-      expect(map['status'], 'pending');
-      expect(map['stage'], 'writing');
-      expect(map['requestDate'], now);
-      expect(map['lat'], 35.6895);
-      expect(map['lng'], 139.6917);
-      expect(map['sentCity'], 'Tokyo, Japan');
-      expect(map['travelerNote'], 'Preparing a note.');
-      expect(map['travelerPhotoUrl'], 'https://example.com/p.jpg');
-      expect(map['etaDays'], 5);
-      expect(map['recipientReaction'], '😊');
-      expect(map['recipientMessage'], 'Thanks!');
-      expect(map['showOnWall'], true);
-    });
-
     test('short IDs should be safe for short and standard document IDs', () {
       final short = Postcard(
         id: 'a1',

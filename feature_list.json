@@ -41,6 +41,16 @@
       "dependencies": [],
       "status": "done",
       "evidence": "Verified 2026-11-16: flutter pub get, analyze, 66 Flutter tests, and release web build passed. Real Firestore Emulator and backend suite passed 11 tests; actionlint, npm audit, and git diff --check passed. Production Rules, Functions, data migration, App Check enforcement, and Pages deployment require the separate cutover in docs/security-rollout.md."
+    },
+    {
+      "id": "engineering-guardrails",
+      "name": "PR A — Engineering guardrails",
+      "description": "Share mandatory regression and security verification between pull requests and Pages deployment.",
+      "dependencies": [
+        "security-hardening"
+      ],
+      "status": "in-progress",
+      "evidence": "Implementation started; CI verification pending. Do not mark done before the mandatory workflow passes."
     }
   ]
 }

@@ -1,7 +1,5 @@
 # Session Handoff
 
-Security hardening is implemented on `codex/security-hardening`. The public tracker reads `postcardTracking`. Private records are admin-only and all application writes go through callable Functions.
+PR A: [engineering guardrails PR #5](https://github.com/LEO0331/WanderStamp/pull/5). Review CI on the latest head before completing the in-progress feature in feature_list.json. First run passed backend lint, initial checkJs, npm audit and 11 emulator tests; format gate identified a pre-existing unformatted test. See progress.md and docs/engineering-guardrails.md.
 
-- Verified `flutter pub get`, `flutter analyze --no-pub`, all 66 Flutter tests, the Web release build, all 11 local Firestore Emulator tests, and `actionlint`.
-- Production configuration, data migration, and live browser/device smoke tests remain pending.
-- Follow [the Firebase rollout runbook](docs/security-rollout.md) before merging into `main`. The existing `W-XXXX` IDs still track postcards. Recipients who have only an old code need a private confirmation link from the operator.
+Production settings and branch protection were not changed. Domain model and lifecycle contracts remain PR B work; runtime reliability remains PR C work. Production cutover status is not verified; see docs/security-rollout.md.
