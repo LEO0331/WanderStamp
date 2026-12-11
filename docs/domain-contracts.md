@@ -1,6 +1,6 @@
 # Domain and privacy contracts
 
-The client uses separate PublicPostcard and PrivatePostcard types. The public model has no recipient name, address, gift details or receipt credential. Public UI imports are checked and only admin UI imports the private model. The Firestore Rules and callable authorization remain authoritative.
+The client uses separate PublicPostcard and PrivatePostcard types. The public model has no recipient name, address, gift details or receipt credential. Public UI uses PublicFirebaseService, a restricted facade without admin reads or management calls. Public UI imports of private models, the unrestricted FirebaseService and admin UI are rejected. The Firestore Rules and callable authorization remain authoritative.
 
 ## Lifecycle
 

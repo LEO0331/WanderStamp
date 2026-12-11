@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import '../services/firebase_service.dart';
+import '../services/public_firebase_service.dart';
 import '../models/postcard.dart';
 import '../widgets/postcard_card.dart';
 import '../widgets/topic_insights_card.dart';
@@ -58,7 +58,7 @@ class _TrackingPageState extends State<TrackingPage> {
         ],
       ),
       body: StreamBuilder<List<PublicPostcard>>(
-        stream: FirebaseService().getPublicPostcards(),
+        stream: PublicFirebaseService().getPublicPostcards(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return const Center(child: Text('Could not load tracking.'));

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../services/firebase_service.dart';
+import '../services/public_firebase_service.dart';
 import '../models/postcard.dart';
 import '../widgets/success_dialog.dart';
 import '../widgets/topic_insights_card.dart';
@@ -56,7 +56,7 @@ class _RequestPageState extends State<RequestPage> {
   @override
   void initState() {
     super.initState();
-    _topicStatsFuture = FirebaseService().getTopicStats();
+    _topicStatsFuture = PublicFirebaseService().getTopicStats();
   }
 
   Future<void> _submit() async {
@@ -88,7 +88,7 @@ class _RequestPageState extends State<RequestPage> {
     setState(() => _isSubmitting = true);
     final String newDocId;
     try {
-      newDocId = await FirebaseService().addRequest(
+      newDocId = await PublicFirebaseService().addRequest(
         _nameController.text.trim(),
         _addressController.text.trim(),
         _selectedTopic!,

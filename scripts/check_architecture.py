@@ -40,7 +40,7 @@ def violations(path, source):
                 errors.append(f"{path}: lower layer must not depend on UI: {target}")
             if (path.startswith(("views/", "widgets/")) and
                     not path.startswith("views/admin/") and
-                    (target.startswith("views/admin/") or target == "models/private_postcard.dart")):
+                    (target.startswith("views/admin/") or target in {"models/private_postcard.dart", "services/firebase_service.dart"})):
                 errors.append(f"{path}: public UI must not import private/admin modules: {target}")
     return errors
 
