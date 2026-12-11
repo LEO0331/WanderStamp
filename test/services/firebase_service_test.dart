@@ -54,6 +54,26 @@ void main() {
     expect(admin.receiptToken, List.filled(43, 'A').join());
   });
 
+  test('public read budget and exact old-ID lookup', () async {
+    final collection = firestore.collection('postcardTracking');
+    for (var i = 0; i < 105; i++) {
+      await collection.doc('public-record-$i').set({
+        'trackingCode': 'AB12',
+        'topic': 'Comfort',
+        'requestDate': Timestamp.fromDate(DateTime.utc(2026, 1, 1, 0, i)),
+      });
+    }
+    final recent = await service.getPublicPostcards().first;
+    expect(recent.length, 100);
+    expect(recent.any((card) => card.id == 'public-record-0'), isFalse);
+    expect(await service.getTopicStats(), {'Comfort': 100});
+    final old = await service.lookupPublicPostcards('public-record-0').first;
+    expect(old.single.id, 'public-record-0');
+    final collisions = await service.lookupPublicPostcards('W-AB12').first;
+    expect(collisions.length, 20);
+    expect(await service.lookupPublicPostcards('bad/path').first, isEmpty);
+  });
+
   test('submission uses the callable and returns only the public ID', () async {
     final id = await service.addRequest(
       'Test Recipient',
