@@ -23,7 +23,7 @@ jobs:
       - name: Dart formatting
         run: |
           if ! dart format --output=none --set-exit-if-changed lib test integration_test test_driver; then
-            dart format lib test integration_test test_driver
+            dart format lib test integration_test test_driver || true
             git diff -- lib test integration_test test_driver
             exit 1
           fi
