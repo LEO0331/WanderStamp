@@ -59,8 +59,18 @@
       "dependencies": [
         "engineering-guardrails"
       ],
+      "status": "pending-verification",
+      "evidence": "PR #6 merged; full green CI not verified at merge. Remaining formatting/verification debt tracked alongside PR C."
+    },
+    {
+      "id": "runtime-reliability",
+      "name": "PR C — Runtime and production reliability",
+      "description": "Idempotency, outcome recovery, bounded reads, observability, fault simulation and release verification.",
+      "dependencies": [
+        "domain-contracts"
+      ],
       "status": "in-progress",
-      "evidence": "Implementation in progress; latest CI required."
+      "evidence": "Implementation started; CI required."
     }
   ]
 }
