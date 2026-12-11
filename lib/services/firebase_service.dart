@@ -87,7 +87,8 @@ class FirebaseService {
           .limit(20)
           .snapshots()
           .map(
-            (snapshot) => snapshot.docs.map(PublicPostcard.fromFirestore).toList(),
+            (snapshot) =>
+                snapshot.docs.map(PublicPostcard.fromFirestore).toList(),
           );
     }
     return collection.doc(query).snapshots().map((doc) {
@@ -152,7 +153,10 @@ class FirebaseService {
   }
 
   Future<String> confirmPostcard(String token) async {
-    final result = await _call('confirmPostcard', {'token': token, 'recover': true});
+    final result = await _call('confirmPostcard', {
+      'token': token,
+      'recover': true,
+    });
     return (result as Map)['feedbackToken'] as String;
   }
 
