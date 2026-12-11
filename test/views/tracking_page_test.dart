@@ -18,19 +18,15 @@ void main() {
 
   group('TrackingPage Widget Tests', () {
     final testPostcards = [
-      Postcard(
+      PublicPostcard(
         id: 'id1',
-        receiverName: 'Alice',
-        address: 'Add1',
         topic: 'Topic1',
-        status: 'sent',
+        lifecycle: JourneyStage.sent,
       ),
-      Postcard(
+      PublicPostcard(
         id: 'id2',
-        receiverName: 'Bob',
-        address: 'Add2',
         topic: 'Topic2',
-        status: 'pending',
+        lifecycle: JourneyStage.requested,
       ),
     ];
 
@@ -50,8 +46,8 @@ void main() {
       // Removed unstable check for "1"
 
       expect(find.byType(PostcardCard), findsNWidgets(2));
-      expect(find.text("To: Alice"), findsOneWidget);
-      expect(find.text("To: Bob"), findsOneWidget);
+      expect(find.text("W-ID1"), findsOneWidget);
+      expect(find.text("W-ID2"), findsOneWidget);
     });
 
     testWidgets('should filter list based on search query', (
@@ -64,12 +60,39 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: TrackingPage()));
       await tester.pump();
 
-      // Search for Alice
-      await tester.enterText(find.byType(TextField), 'Alice');
+      // Search for a tracking code
+      await tester.enterText(find.byType(TextField), 'ID1');
       await tester.pump();
 
-      expect(find.text("To: Alice"), findsOneWidget);
-      expect(find.text("To: Bob"), findsNothing);
+      expect(find.text("W-ID1"), findsOneWidget);
+      expect(find.text("W-ID2"), findsNothing);
+    });
+
+    testWidgets('short code collisions require a full ID', (tester) async {
+      when(
+        () => mockFirebaseService.getPublicPostcards(),
+      ).thenAnswer((_) => Stream.value([
+        const PublicPostcard(
+          id: 'first-AB12',
+          topic: 'First',
+          lifecycle: JourneyStage.sent,
+        ),
+        const PublicPostcard(
+          id: 'second-AB12',
+          topic: 'Second',
+          lifecycle: JourneyStage.sent,
+        ),
+      ]));
+      await tester.pumpWidget(const MaterialApp(home: TrackingPage()));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField), 'W-AB12');
+      await tester.pump();
+      expect(find.text('Multiple matching codes. Use the full tracking ID.'), findsOneWidget);
+      expect(find.text('W-AB12'), findsNWidgets(2));
+      await tester.enterText(find.byType(TextField), 'second-AB12');
+      await tester.pump();
+      expect(find.text('W-AB12'), findsOneWidget);
+      expect(find.text('Topic: Second'), findsOneWidget);
     });
 
     testWidgets('should filter based on switch', (WidgetTester tester) async {
@@ -84,8 +107,8 @@ void main() {
       await tester.tap(find.byType(Switch));
       await tester.pump();
 
-      expect(find.text("To: Alice"), findsOneWidget); // Alice is sent
-      expect(find.text("To: Bob"), findsNothing); // Bob is pending
+      expect(find.text("W-ID1"), findsOneWidget); // ID1 is sent
+      expect(find.text("W-ID2"), findsNothing); // ID2 is pending
     });
   });
 }

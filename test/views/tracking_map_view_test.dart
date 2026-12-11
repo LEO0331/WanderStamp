@@ -19,7 +19,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: WanderMap(
-            postcards: const <Postcard>[],
+            postcards: const <PublicPostcard>[],
             tileProvider: OfflineTileProvider(),
           ),
         ),
@@ -37,12 +37,10 @@ void main() {
       WidgetTester tester,
     ) async {
       final postcards = [
-        Postcard(
+        PublicPostcard(
           id: '1234',
-          receiverName: 'Leo',
-          address: 'Add',
           topic: 'Travel',
-          status: 'sent',
+          lifecycle: JourneyStage.sent,
           lat: 25.0,
           lng: 121.0,
           sentCity: 'Taipei',
@@ -69,12 +67,10 @@ void main() {
       WidgetTester tester,
     ) async {
       final postcards = [
-        Postcard(
+        PublicPostcard(
           id: 'testid1234',
-          receiverName: 'Leo',
-          address: 'Add',
           topic: 'Travel',
-          status: 'sent',
+          lifecycle: JourneyStage.sent,
           lat: 25.0,
           lng: 121.0,
           sentCity: 'Taipei',

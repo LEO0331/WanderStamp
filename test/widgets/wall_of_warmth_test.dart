@@ -7,12 +7,10 @@ void main() {
   group('WallOfWarmth Widget Tests', () {
     testWidgets('renders nothing when no eligible messages', (tester) async {
       final postcards = [
-        Postcard(
+        PublicPostcard(
           id: 'a',
-          receiverName: 'A',
-          address: 'Addr',
           topic: 'Topic',
-          status: 'received',
+          lifecycle: JourneyStage.received,
           showOnWall: false,
           recipientReaction: '❤️',
           recipientMessage: 'Hello',
@@ -31,12 +29,10 @@ void main() {
     testWidgets('renders up to six eligible messages', (tester) async {
       final postcards = List.generate(
         7,
-        (i) => Postcard(
+        (i) => PublicPostcard(
           id: 'postcard-id-$i',
-          receiverName: 'U$i',
-          address: 'Addr$i',
           topic: 'Topic',
-          status: 'received',
+          lifecycle: JourneyStage.received,
           showOnWall: true,
           recipientReaction: '😊',
           recipientMessage: 'Message $i',
@@ -57,12 +53,10 @@ void main() {
 
     testWidgets('renders short document IDs without crashing', (tester) async {
       final postcards = [
-        Postcard(
+        PublicPostcard(
           id: 'xy',
-          receiverName: 'U',
-          address: 'Addr',
           topic: 'Topic',
-          status: 'received',
+          lifecycle: JourneyStage.received,
           showOnWall: true,
           recipientReaction: '😊',
           recipientMessage: 'Short ID message',

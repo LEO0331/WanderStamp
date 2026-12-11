@@ -13,39 +13,33 @@ class MockFirebaseService extends Mock implements FirebaseService {}
 class MockAuthProvider extends Mock implements AuthProvider {}
 
 void main() {
+  registerFallbackValue(RequestKind.self);
   const receiptToken = 'Abcdefghijklmnopqrstuvwxyz0123456789_-AbCde';
   PatrolBinding.ensureInitialized(NativeAutomatorConfig());
 
   late MockFirebaseService mockFirebaseService;
   late MockAuthProvider mockAuthProvider;
 
-  final postcards = <Postcard>[
-    Postcard(
+  final postcards = <PublicPostcard>[
+    PublicPostcard(
       id: 'test-postcard-1-8A2C',
-      receiverName: 'Alice',
-      address: 'Taipei',
       topic: 'Comfort (溫暖與安慰)',
-      status: 'pending',
+      lifecycle: JourneyStage.requested,
       requestDate: DateTime(2026, 4, 1),
     ),
-    Postcard(
+    PublicPostcard(
       id: 'test-postcard-2-9B7D',
-      receiverName: 'Bob',
-      address: 'Tokyo',
       topic: 'Travel Story (旅行故事)',
-      status: 'sent',
-      stage: 'sent',
+      lifecycle: JourneyStage.sent,
       sentDate: DateTime(2026, 4, 2),
       lat: 35.6764,
       lng: 139.65,
       sentCity: 'Tokyo',
     ),
-    Postcard(
+    PublicPostcard(
       id: 'request-id-1234',
-      receiverName: 'Charlie',
-      address: 'Berlin, Germany',
       topic: 'Inspiration (勇氣與啟發)',
-      status: 'pending',
+      lifecycle: JourneyStage.requested,
       requestDate: DateTime(2026, 4, 3),
     ),
   ];
@@ -104,7 +98,7 @@ void main() {
     await $.pumpAndSettle();
 
     expect(find.text('✈️ Sent'), findsOneWidget);
-    expect(find.textContaining('Alice'), findsOneWidget);
+    expect(find.text('W-8A2C'), findsOneWidget);
 
     await $(find.byTooltip('Switch to Map')).tap();
     await $.pumpAndSettle();
@@ -147,7 +141,7 @@ void main() {
         'Charlie',
         'Berlin, Germany',
         'Inspiration (勇氣與啟發)',
-        requestType: 'self',
+        requestType: RequestKind.self,
         giftFromName: null,
         giftMessage: null,
         campaign: null,
@@ -156,6 +150,6 @@ void main() {
 
     await $('Open Tracking').tap();
     await $.pump(const Duration(milliseconds: 600));
-    expect(find.textContaining('Charlie'), findsOneWidget);
+    expect(find.text('W-1234'), findsOneWidget);
   });
 }

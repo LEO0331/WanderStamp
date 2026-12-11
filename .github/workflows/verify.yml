@@ -20,7 +20,13 @@ jobs:
           channel: stable
           flutter-version: '3.47.2'
       - run: flutter pub get --enforce-lockfile
-      - run: dart format --output=none --set-exit-if-changed lib test integration_test test_driver
+      - name: Dart formatting
+        run: |
+          if ! dart format --output=none --set-exit-if-changed lib test integration_test test_driver; then
+            dart format lib test integration_test test_driver
+            git diff -- lib test integration_test test_driver
+            exit 1
+          fi
       - run: flutter analyze --no-pub
       - name: Architecture rules and checker regression tests
         run: |

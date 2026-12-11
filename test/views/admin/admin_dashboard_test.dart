@@ -6,7 +6,8 @@ import 'package:wander_stamp/views/admin/admin_dashboard.dart';
 import 'package:wander_stamp/providers/auth_provider.dart';
 import 'package:wander_stamp/services/firebase_service.dart';
 import 'package:wander_stamp/models/postcard.dart';
-import 'package:wander_stamp/widgets/postcard_card.dart';
+import 'package:wander_stamp/models/private_postcard.dart';
+import 'package:wander_stamp/views/admin/admin_postcard_card.dart';
 
 class MockAuthProvider extends Mock implements AuthProvider {}
 
@@ -45,12 +46,12 @@ void main() {
       when(() => mockAuthProvider.isAdmin).thenReturn(true);
       when(() => mockFirebaseService.getAdminPostcards()).thenAnswer(
         (_) => Stream.value([
-          Postcard(
+          PrivatePostcard(
             id: 'testid1',
             receiverName: 'Alice',
             address: 'Add1',
             topic: 'Topic1',
-            status: 'pending',
+            lifecycle: JourneyStage.requested,
           ),
         ]),
       );
@@ -65,7 +66,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.byType(PostcardCard), findsOneWidget);
+      expect(find.byType(AdminPostcardCard), findsOneWidget);
     });
 
     testWidgets('should logout when logout button is pressed', (
