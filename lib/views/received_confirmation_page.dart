@@ -67,7 +67,8 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
     });
 
     try {
-      final feedbackToken = await PublicFirebaseService().confirmPostcard(token)
+      final feedbackToken = await PublicFirebaseService()
+          .confirmPostcard(token)
           .timeout(const Duration(seconds: 30));
       if (!mounted) return;
       HapticFeedback.heavyImpact();
@@ -99,12 +100,14 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
     setState(() => _isSendingFeedback = true);
 
     try {
-      await PublicFirebaseService().updateReceiptFeedback(
-        token,
-        reaction: attempt.$1,
-        message: attempt.$2,
-        showOnWall: attempt.$3,
-      ).timeout(const Duration(seconds: 30));
+      await PublicFirebaseService()
+          .updateReceiptFeedback(
+            token,
+            reaction: attempt.$1,
+            message: attempt.$2,
+            showOnWall: attempt.$3,
+          )
+          .timeout(const Duration(seconds: 30));
       if (!mounted) return;
       setState(() {
         _feedbackToken = null;
@@ -117,7 +120,9 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not submit feedback. Retry the same feedback.")),
+        const SnackBar(
+          content: Text("Could not submit feedback. Retry the same feedback."),
+        ),
       );
     } finally {
       if (mounted) setState(() => _isSendingFeedback = false);
@@ -263,9 +268,11 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
                           child: Text("🌟 Inspired"),
                         ),
                       ],
-                      onChanged: _feedbackAttempt != null ? null : (val) {
-                        if (val != null) setState(() => _reaction = val);
-                      },
+                      onChanged: _feedbackAttempt != null
+                          ? null
+                          : (val) {
+                              if (val != null) setState(() => _reaction = val);
+                            },
                     ),
                     const SizedBox(height: 12),
                     TextField(
@@ -283,8 +290,9 @@ class _ReceivedConfirmationPageState extends State<ReceivedConfirmationPage> {
                       children: [
                         Checkbox(
                           value: _showOnWall,
-                          onChanged: _feedbackAttempt != null ? null : (v) =>
-                              setState(() => _showOnWall = v ?? false),
+                          onChanged: _feedbackAttempt != null
+                              ? null
+                              : (v) => setState(() => _showOnWall = v ?? false),
                         ),
                         const Expanded(
                           child: Text(

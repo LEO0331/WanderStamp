@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'request_attempt_storage.dart'
-    if (dart.library.js_interop) 'request_attempt_storage_web.dart' as storage;
+    if (dart.library.js_interop) 'request_attempt_storage_web.dart'
+    as storage;
 
 /// Persist only a random operation key, never the mailing details or receipt.
 abstract final class RequestAttempt {
