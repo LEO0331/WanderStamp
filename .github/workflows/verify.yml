@@ -56,6 +56,7 @@ jobs:
       - run: npm --prefix functions run typecheck
       - name: Dependency security gate (high and critical)
         run: npm --prefix functions audit --audit-level=high
+      - run: npm --prefix functions run test:mutations
       - name: Mandatory Firestore emulator tests (demo projects only)
         run: |
           java -version
@@ -103,3 +104,4 @@ jobs:
           flutter-version: '3.47.2'
       - run: flutter pub get --enforce-lockfile
       - run: flutter build web --release --no-pub --base-href "/WanderStamp/"
+      - run: python3 scripts/release_integrity.py build build/web "$GITHUB_SHA"

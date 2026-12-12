@@ -95,7 +95,7 @@ void main() {
 
       await tester.tap(find.text("Share"));
       await tester.pumpAndSettle();
-      expect(Uri.parse(copiedText!).fragment, '/track?code=W-5678');
+      expect(Uri.parse(copiedText!).fragment, '/track?code=test-doc-id-5678');
     });
 
     testWidgets('uses custom open tracking callback when provided', (

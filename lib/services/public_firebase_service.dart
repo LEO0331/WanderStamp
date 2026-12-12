@@ -10,6 +10,9 @@ final class PublicFirebaseService {
   Stream<List<PublicPostcard>> getPublicPostcards() =>
       _service.getPublicPostcards();
 
+  Stream<List<PublicPostcard>> lookupPublicPostcards(String query) =>
+      _service.lookupPublicPostcards(query);
+
   Future<Map<String, int>> getTopicStats() => _service.getTopicStats();
 
   Future<String> addRequest(
@@ -20,6 +23,7 @@ final class PublicFirebaseService {
     String? giftFromName,
     String? giftMessage,
     String? campaign,
+    String? operationId,
   }) => _service.addRequest(
     name,
     address,
@@ -28,6 +32,7 @@ final class PublicFirebaseService {
     giftFromName: giftFromName,
     giftMessage: giftMessage,
     campaign: campaign,
+    operationId: operationId,
   );
 
   Future<String> confirmPostcard(String token) =>

@@ -18,11 +18,7 @@ void main() {
 
   group('TrackingPage Widget Tests', () {
     final testPostcards = [
-      PublicPostcard(
-        id: 'id1',
-        topic: 'Topic1',
-        lifecycle: JourneyStage.sent,
-      ),
+      PublicPostcard(id: 'id1', topic: 'Topic1', lifecycle: JourneyStage.sent),
       PublicPostcard(
         id: 'id2',
         topic: 'Topic2',
@@ -69,30 +65,48 @@ void main() {
     });
 
     testWidgets('short code collisions require a full ID', (tester) async {
-      when(
-        () => mockFirebaseService.getPublicPostcards(),
-      ).thenAnswer((_) => Stream.value([
-        const PublicPostcard(
-          id: 'first-AB12',
-          topic: 'First',
-          lifecycle: JourneyStage.sent,
-        ),
-        const PublicPostcard(
-          id: 'second-AB12',
-          topic: 'Second',
-          lifecycle: JourneyStage.sent,
-        ),
-      ]));
+      when(() => mockFirebaseService.getPublicPostcards()).thenAnswer(
+        (_) => Stream.value([
+          const PublicPostcard(
+            id: 'first-AB12',
+            topic: 'First',
+            lifecycle: JourneyStage.sent,
+          ),
+          const PublicPostcard(
+            id: 'second-AB12',
+            topic: 'Second',
+            lifecycle: JourneyStage.sent,
+          ),
+        ]),
+      );
       await tester.pumpWidget(const MaterialApp(home: TrackingPage()));
       await tester.pump();
       await tester.enterText(find.byType(TextField), 'W-AB12');
       await tester.pump();
-      expect(find.text('Multiple matching codes. Use the full tracking ID.'), findsOneWidget);
-      expect(find.text('W-AB12'), findsNWidgets(2));
+      expect(
+        find.text('Multiple matching codes. Use the full tracking ID.'),
+        findsOneWidget,
+      );
+      final matchingCards = find.descendant(
+        of: find.byType(PostcardCard),
+        matching: find.text('W-AB12'),
+      );
+      expect(matchingCards, findsNWidgets(2));
+      expect(find.byType(PostcardCard), findsNWidgets(2));
       await tester.enterText(find.byType(TextField), 'second-AB12');
       await tester.pump();
-      expect(find.text('W-AB12'), findsOneWidget);
+      expect(matchingCards, findsOneWidget);
+      expect(find.byType(PostcardCard), findsOneWidget);
+      expect(
+        tester.widget<PostcardCard>(find.byType(PostcardCard)).postcard.id,
+        'second-AB12',
+      );
       expect(find.text('Topic: Second'), findsOneWidget);
+      expect(find.text('Topic: First'), findsNothing);
+      expect(
+        find.text('Multiple matching codes. Use the full tracking ID.'),
+        findsNothing,
+      );
     });
 
     testWidgets('should filter based on switch', (WidgetTester tester) async {

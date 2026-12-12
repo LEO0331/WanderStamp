@@ -27,12 +27,23 @@ class _TrackingPageState extends State<TrackingPage> {
   bool _showOnlySentOrReceived = false;
   bool _isMapView = false; // 新增：控制目前是地圖還是列表
   late final TextEditingController _searchController;
+  late Stream<List<PublicPostcard>> _trackingStream;
+  String _serverQuery = '';
+
+  void _reload(String query) {
+    _serverQuery = query.trim();
+    final service = PublicFirebaseService();
+    _trackingStream = _serverQuery.isEmpty
+        ? service.getPublicPostcards()
+        : service.lookupPublicPostcards(_serverQuery);
+  }
 
   @override
   void initState() {
     super.initState();
     _searchQuery = widget.initialSearchQuery;
     _searchController = TextEditingController(text: _searchQuery);
+    _reload(_searchQuery);
   }
 
   @override
@@ -58,13 +69,29 @@ class _TrackingPageState extends State<TrackingPage> {
         ],
       ),
       body: StreamBuilder<List<PublicPostcard>>(
-        stream: PublicFirebaseService().getPublicPostcards(),
+        stream: _trackingStream,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Center(child: Text('Could not load tracking.'));
+            return Center(
+              child: TextButton(
+                onPressed: () => setState(() => _reload(_serverQuery)),
+                child: const Text('Could not load tracking. Retry'),
+              ),
+            );
           }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  TextButton(
+                    onPressed: () => setState(() => _reload(_serverQuery)),
+                    child: const Text('Retry loading'),
+                  ),
+                ],
+              ),
+            );
           }
 
           final allData = snapshot.data!;
@@ -101,7 +128,8 @@ class _TrackingPageState extends State<TrackingPage> {
       return p.shortId.endsWith(code);
     }).toList();
     final filteredData = candidates.where((p) {
-      return !_showOnlySentOrReceived || p.lifecycle.index >= JourneyStage.sent.index;
+      return !_showOnlySentOrReceived ||
+          p.lifecycle.index >= JourneyStage.sent.index;
     }).toList();
 
     final topicStats = <String, int>{};
@@ -121,9 +149,13 @@ class _TrackingPageState extends State<TrackingPage> {
     return Column(
       children: [
         // --- 統計數字區塊 ---
-        _buildStatisticsHeader(sentCount, receivedCount, pendingCount),
-        TopicInsightsCard(topicStats: topicStats),
-        WallOfWarmth(postcards: allData),
+        if (_serverQuery.isEmpty) ...[
+          const Text('Latest 100 records · recent counts and queue estimates'),
+          _buildStatisticsHeader(sentCount, receivedCount, pendingCount),
+          TopicInsightsCard(topicStats: topicStats),
+          WallOfWarmth(postcards: allData),
+        ] else
+          const Text('Lookup results · up to 20 matching codes'),
 
         // --- 搜尋與過濾控制列 ---
         _buildFilterBar(),
@@ -138,7 +170,9 @@ class _TrackingPageState extends State<TrackingPage> {
                   itemCount: filteredData.length,
                   itemBuilder: (context, i) => PostcardCard(
                     postcard: filteredData[i],
-                    queuePosition: queueLookup[filteredData[i].id],
+                    queuePosition: _serverQuery.isEmpty
+                        ? queueLookup[filteredData[i].id]
+                        : null,
                   ),
                 ),
         ),
@@ -184,10 +218,19 @@ class _TrackingPageState extends State<TrackingPage> {
         children: [
           TextField(
             controller: _searchController,
-            onChanged: (val) => setState(() => _searchQuery = val),
+            onChanged: (val) => setState(() {
+              _searchQuery = val;
+              if (val.isEmpty && _serverQuery.isNotEmpty) _reload('');
+            }),
+            onSubmitted: (val) => setState(() => _reload(val)),
             decoration: InputDecoration(
               hintText: "Search tracking code or full ID",
               prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                tooltip: 'Search all tracking records',
+                icon: const Icon(Icons.arrow_forward),
+                onPressed: () => setState(() => _reload(_searchQuery)),
+              ),
               filled: true,
               fillColor: Colors.grey.shade50,
               border: OutlineInputBorder(

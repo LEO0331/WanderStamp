@@ -50,6 +50,7 @@ class FirebaseService {
     String? giftFromName,
     String? giftMessage,
     String? campaign,
+    String? operationId,
   }) async {
     final result = await _call('submitPostcard', {
       'name': name,
@@ -59,6 +60,7 @@ class FirebaseService {
       'giftFromName': giftFromName,
       'giftMessage': giftMessage,
       'campaign': campaign,
+      'operationId': ?operationId,
     });
     return (result as Map)['publicId'] as String;
   }
@@ -66,14 +68,41 @@ class FirebaseService {
   Stream<List<PublicPostcard>> getPublicPostcards() => _db
       .collection('postcardTracking')
       .orderBy('requestDate', descending: true)
+      .limit(100)
       .snapshots()
-      .map((snapshot) => snapshot.docs.map(PublicPostcard.fromFirestore).toList());
+      .map(
+        (snapshot) => snapshot.docs.map(PublicPostcard.fromFirestore).toList(),
+      );
+
+  Stream<List<PublicPostcard>> lookupPublicPostcards(String input) {
+    final query = input.trim();
+    final collection = _db.collection('postcardTracking');
+    if (!RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(query)) {
+      return Stream.value([]);
+    }
+    final code = query.toUpperCase().replaceFirst(RegExp(r'^W-'), '');
+    if (RegExp(r'^[A-Z0-9]{1,4}$').hasMatch(code)) {
+      return collection
+          .where('trackingCode', isEqualTo: code)
+          .limit(20)
+          .snapshots()
+          .map(
+            (snapshot) =>
+                snapshot.docs.map(PublicPostcard.fromFirestore).toList(),
+          );
+    }
+    return collection.doc(query).snapshots().map((doc) {
+      return doc.exists ? [PublicPostcard.fromFirestore(doc)] : [];
+    });
+  }
 
   Stream<List<PrivatePostcard>> getAdminPostcards() => _db
       .collection('postcards')
       .orderBy('requestDate', descending: true)
       .snapshots()
-      .map((snapshot) => snapshot.docs.map(PrivatePostcard.fromFirestore).toList());
+      .map(
+        (snapshot) => snapshot.docs.map(PrivatePostcard.fromFirestore).toList(),
+      );
 
   Future<void> deletePostcard(String id) async {
     await _call('managePostcard', {'id': id, 'action': 'delete'});
@@ -124,7 +153,10 @@ class FirebaseService {
   }
 
   Future<String> confirmPostcard(String token) async {
-    final result = await _call('confirmPostcard', {'token': token});
+    final result = await _call('confirmPostcard', {
+      'token': token,
+      'recover': true,
+    });
     return (result as Map)['feedbackToken'] as String;
   }
 
@@ -139,11 +171,16 @@ class FirebaseService {
       'reaction': reaction,
       'message': message,
       'showOnWall': showOnWall,
+      'recover': true,
     });
   }
 
   Future<Map<String, int>> getTopicStats() async {
-    final snapshot = await _db.collection('postcardTracking').get();
+    final snapshot = await _db
+        .collection('postcardTracking')
+        .orderBy('requestDate', descending: true)
+        .limit(100)
+        .get();
     final result = <String, int>{};
     for (final doc in snapshot.docs) {
       final topic = PublicPostcard.fromFirestore(doc).topic;

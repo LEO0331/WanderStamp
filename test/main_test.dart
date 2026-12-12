@@ -26,6 +26,9 @@ void main() {
       () => mockFirebaseService.getPublicPostcards(),
     ).thenAnswer((_) => Stream.value([]));
     when(
+      () => mockFirebaseService.lookupPublicPostcards(any()),
+    ).thenAnswer((_) => Stream.value([]));
+    when(
       () => mockFirebaseService.getTopicStats(),
     ).thenAnswer((_) async => {'Comfort': 1});
     when(() => mockAuthProvider.user).thenReturn(null);

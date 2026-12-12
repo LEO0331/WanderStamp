@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/public_firebase_service.dart';
+import '../services/request_attempt.dart';
 import '../models/postcard.dart';
 import '../widgets/success_dialog.dart';
 import '../widgets/topic_insights_card.dart';
@@ -24,7 +25,7 @@ class _RequestPageState extends State<RequestPage> {
   int _step = 0;
   bool _isSubmitting = false;
   bool _isGift = false;
-  late final Future<Map<String, int>> _topicStatsFuture;
+  late Future<Map<String, int>> _topicStatsFuture;
 
   final List<String> _topics = [
     "Inspiration (勇氣與啟發)",
@@ -88,19 +89,26 @@ class _RequestPageState extends State<RequestPage> {
     setState(() => _isSubmitting = true);
     final String newDocId;
     try {
-      newDocId = await PublicFirebaseService().addRequest(
-        _nameController.text.trim(),
-        _addressController.text.trim(),
-        _selectedTopic!,
-        requestType: _isGift ? RequestKind.gift : RequestKind.self,
-        giftFromName: _isGift ? _giftFromController.text.trim() : null,
-        giftMessage: _isGift ? _giftMessageController.text.trim() : null,
-        campaign: _selectedCampaign,
-      );
+      final operationId = RequestAttempt.getOrCreate();
+      newDocId = await PublicFirebaseService()
+          .addRequest(
+            _nameController.text.trim(),
+            _addressController.text.trim(),
+            _selectedTopic!,
+            requestType: _isGift ? RequestKind.gift : RequestKind.self,
+            giftFromName: _isGift ? _giftFromController.text.trim() : null,
+            giftMessage: _isGift ? _giftMessageController.text.trim() : null,
+            campaign: _selectedCampaign,
+            operationId: operationId,
+          )
+          .timeout(const Duration(seconds: 30));
+      RequestAttempt.complete(operationId);
     } catch (_) {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
-      _showError("We couldn't submit your request. Please try again later.");
+      _showError(
+        "Outcome unknown. Retry with the same details to avoid duplicates.",
+      );
       return;
     }
     if (!mounted) return;
@@ -385,6 +393,14 @@ class _RequestPageState extends State<RequestPage> {
           FutureBuilder<Map<String, int>>(
             future: _topicStatsFuture,
             builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return TextButton(
+                  onPressed: () => setState(() {
+                    _topicStatsFuture = PublicFirebaseService().getTopicStats();
+                  }),
+                  child: const Text('Retry topic insights'),
+                );
+              }
               if (!snapshot.hasData) return const SizedBox.shrink();
               return TopicInsightsCard(topicStats: snapshot.data!);
             },

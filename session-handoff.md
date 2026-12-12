@@ -1,3 +1,3 @@
 # Session Handoff
 
-PR B domain contracts are in progress on engineering/pr-b-domain-contracts. PR A merged and its last CI run succeeded. See docs/domain-contracts.md and progress.md for scope, compatibility and release sequence. Wait for green mandatory CI before marking domain-contracts done; production Functions rollout is separate.
+PR C runtime reliability is in progress on engineering/pr-c-runtime-reliability. PR B was merged before its green verification was established. See docs/runtime-reliability.md for operation contracts, limitations and coordinated Firebase/Pages rollout. Mark features complete only after verified CI; production changes are not authorized.

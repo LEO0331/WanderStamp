@@ -134,3 +134,64 @@ test('concurrent admin progress stays canonical and received cannot regress', {
   assert.equal((await privateRef.get()).get('receiptToken'), undefined);
   await handlers.managePostcard({auth, data: {id: privateRef.id, action: 'delete'}});
 });
+
+test('lost response, rollback, concurrent retry and deletion preserve logical request identity', {
+  skip: !emulator,
+}, async t => {
+  const app = initializeApp({projectId: 'demo-wanderstamp-recovery-tests'}, 'recovery-' + randomUUID());
+  t.after(() => deleteApp(app));
+  const db = getFirestore(app);
+  const operationId = require('node:crypto').randomBytes(32).toString('base64url');
+  let failure = 'before-commit';
+  const handlers = createPostcardHandlers(db, async () => {}, Date.now, async (op, point) => {
+    if (op === 'submit' && point === failure) {
+      failure = null;
+      throw new Error('injected');
+    }
+  });
+  const request = {data: {...fakeInput, operationId}};
+  await assert.rejects(handlers.submitPostcard(request), /injected/);
+  assert.equal((await db.collection('postcardRequestOutcomes').doc(require('node:crypto').createHash('sha256').update(operationId).digest('hex')).get()).exists, false);
+  failure = 'after-commit';
+  await assert.rejects(handlers.submitPostcard(request), /injected/);
+  const [a, b] = await Promise.all([handlers.submitPostcard(request), handlers.submitPostcard(request)]);
+  assert.deepEqual(a, b);
+  const snapshot = await db.collection('postcards').where('publicId', '==', a.publicId).get();
+  assert.equal(snapshot.size, 1);
+  await assert.rejects(handlers.submitPostcard({data: {...request.data, address: 'different'}}), {code: 'failed-precondition'});
+  await handlers.managePostcard({auth, data: {id: snapshot.docs[0].id, action: 'delete'}});
+  await assert.rejects(handlers.submitPostcard(request), {code: 'failed-precondition'});
+});
+
+test('receipt and feedback retries recover the committed outcome without a second mutation', {
+  skip: !emulator,
+}, async t => {
+  const app = initializeApp({projectId: 'demo-wanderstamp-recovery-tests'}, 'receipt-' + randomUUID());
+  t.after(() => deleteApp(app));
+  const db = getFirestore(app);
+  let now = Date.now();
+  let failure = null;
+  const handlers = createPostcardHandlers(db, async () => {}, () => now, async (op, point) => {
+    if (point === 'after-commit' && failure === op) {
+      failure = null;
+      throw new Error('response lost');
+    }
+  });
+  const {publicId} = await handlers.submitPostcard({data: fakeInput});
+  const card = (await db.collection('postcards').where('publicId', '==', publicId).get()).docs[0];
+  await handlers.managePostcard({auth, data: {id: card.id, action: 'status', status: 'sent'}});
+  const receipt = {data: {token: card.get('receiptToken'), recover: true}};
+  failure = 'receipt';
+  await assert.rejects(handlers.confirmPostcard(receipt), /response lost/);
+  const [a, b] = await Promise.all([handlers.confirmPostcard(receipt), handlers.confirmPostcard(receipt)]);
+  assert.deepEqual(a, b);
+  const feedback = {data: {token: a.feedbackToken, reaction: '❤️', message: 'synthetic', showOnWall: false, recover: true}};
+  failure = 'feedback';
+  await assert.rejects(handlers.submitPostcardFeedback(feedback), /response lost/);
+  assert.deepEqual(await handlers.submitPostcardFeedback(feedback), {ok: true});
+  await assert.rejects(handlers.submitPostcardFeedback({data: {...feedback.data, showOnWall: true}}), {code: 'failed-precondition'});
+  now += 60 * 60 * 1000;
+  await assert.rejects(handlers.confirmPostcard(receipt), {code: 'failed-precondition'});
+  await assert.rejects(handlers.submitPostcardFeedback(feedback), {code: 'failed-precondition'});
+  await handlers.managePostcard({auth, data: {id: card.id, action: 'delete'}});
+});

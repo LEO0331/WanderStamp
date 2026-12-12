@@ -26,132 +26,132 @@ class AdminPostcardCard extends StatelessWidget {
               : "Topic: ${postcard.topic}",
         ),
         children: [
-            const Divider(),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        "🆔 WARMTH ID:",
-                        style: TextStyle(fontWeight: FontWeight.bold),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "🆔 WARMTH ID:",
+                      style: TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    SelectableText(
+                      postcard.warmthId,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.orange,
                       ),
-                      SelectableText(
-                        postcard.warmthId,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.orange,
-                        ),
-                      ),
-                    ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                const Text(
+                  "📦 SHIPPING ADDRESS:",
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.red,
                   ),
+                ),
+                const SizedBox(height: 5),
+                SelectableText(
+                  postcard.address,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    backgroundColor: Colors.yellow,
+                  ),
+                ),
+                const SizedBox(height: 15),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    icon: const Icon(Icons.location_on),
+                    label: const Text("Locate & Send"),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.amber.shade100,
+                      foregroundColor: Colors.orange.shade900,
+                    ),
+                    onPressed: postcard.lifecycle == JourneyStage.received
+                        ? null
+                        : () => _handleMarkAsSent(context),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    icon: const Icon(Icons.edit_note),
+                    label: const Text("Update Journey Details"),
+                    onPressed: () => _openJourneyEditor(context),
+                  ),
+                ),
+                if (postcard.status == 'sent') ...[
                   const SizedBox(height: 10),
-                  const Text(
-                    "📦 SHIPPING ADDRESS:",
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.red,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  SelectableText(
-                    postcard.address,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      backgroundColor: Colors.yellow,
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton.icon(
-                      icon: const Icon(Icons.location_on),
-                      label: const Text("Locate & Send"),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.amber.shade100,
-                        foregroundColor: Colors.orange.shade900,
-                      ),
-                      onPressed: postcard.lifecycle == JourneyStage.received
-                          ? null
-                          : () => _handleMarkAsSent(context),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    width: double.infinity,
-                    child: OutlinedButton.icon(
-                      icon: const Icon(Icons.edit_note),
-                      label: const Text("Update Journey Details"),
-                      onPressed: () => _openJourneyEditor(context),
-                    ),
-                  ),
-                  if (postcard.status == 'sent') ...[
-                    const SizedBox(height: 10),
-                    if (postcard.receiptToken case final receiptToken?)
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          icon: const Icon(Icons.link),
-                          label: const Text("Copy Recipient Confirmation Link"),
-                          onPressed: () =>
-                              _copyReceiptLink(context, receiptToken),
-                        ),
-                      ),
+                  if (postcard.receiptToken case final receiptToken?)
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
-                        icon: const Icon(
-                          Icons.check_circle_outline,
-                          color: Colors.pink,
-                        ),
-                        label: const Text("Manual Mark as Received"),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.pink,
-                        ),
-                        onPressed: () async {
-                          try {
-                            await FirebaseService().updateStatus(
-                              postcard.id,
-                              'received',
+                        icon: const Icon(Icons.link),
+                        label: const Text("Copy Recipient Confirmation Link"),
+                        onPressed: () =>
+                            _copyReceiptLink(context, receiptToken),
+                      ),
+                    ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      icon: const Icon(
+                        Icons.check_circle_outline,
+                        color: Colors.pink,
+                      ),
+                      label: const Text("Manual Mark as Received"),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.pink,
+                      ),
+                      onPressed: () async {
+                        try {
+                          await FirebaseService().updateStatus(
+                            postcard.id,
+                            'received',
+                          );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text("Updated to Received ❤️"),
+                              ),
                             );
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text("Updated to Received ❤️"),
-                                ),
-                              );
-                            }
-                          } catch (_) {
-                            if (context.mounted) _showActionError(context);
                           }
-                        },
-                      ),
+                        } catch (_) {
+                          if (context.mounted) _showActionError(context);
+                        }
+                      },
                     ),
-                  ],
-                  if (postcard.status == 'received') ...[
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: TextButton.icon(
-                        icon: const Icon(
-                          Icons.delete_sweep,
-                          color: Colors.redAccent,
-                        ),
-                        label: const Text("Delete Record (Privacy Clean)"),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.redAccent,
-                        ),
-                        onPressed: () => _confirmDelete(context, postcard.id),
-                      ),
-                    ),
-                  ],
+                  ),
                 ],
-              ),
+                if (postcard.status == 'received') ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: TextButton.icon(
+                      icon: const Icon(
+                        Icons.delete_sweep,
+                        color: Colors.redAccent,
+                      ),
+                      label: const Text("Delete Record (Privacy Clean)"),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.redAccent,
+                      ),
+                      onPressed: () => _confirmDelete(context, postcard.id),
+                    ),
+                  ),
+                ],
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -340,7 +340,9 @@ class _JourneyEditorDialogState extends State<_JourneyEditorDialog> {
                   if (widget.postcard.lifecycle.canAdvanceTo(stage))
                     DropdownMenuItem(
                       value: stage.name,
-                      child: Text(stage.name[0].toUpperCase() + stage.name.substring(1)),
+                      child: Text(
+                        stage.name[0].toUpperCase() + stage.name.substring(1),
+                      ),
                     ),
               ],
               onChanged: (value) {
@@ -434,4 +436,3 @@ void _showActionError(BuildContext context) {
     ),
   );
 }
-

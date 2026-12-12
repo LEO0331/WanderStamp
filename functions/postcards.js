@@ -1,4 +1,4 @@
-const {createHash, randomBytes, timingSafeEqual} = require('node:crypto');
+const {createHash, createHmac, randomBytes, timingSafeEqual} = require('node:crypto');
 const {FieldValue, Timestamp} = require('firebase-admin/firestore');
 const {HttpsError} = require('firebase-functions/v2/https');
 const {projectPostcard} = require('./projection');
@@ -9,6 +9,7 @@ const {
 
 const hourMs = 60 * 60 * 1000;
 const hashToken = (token) => createHash('sha256').update(token).digest('hex');
+const fingerprint = (key, value) => createHmac('sha256', key).update(JSON.stringify(value)).digest('hex');
 const newToken = () => randomBytes(32).toString('base64url');
 
 function tokenMatches(expected, actual) {
@@ -20,12 +21,27 @@ function unavailableReceipt() {
   return new HttpsError('failed-precondition', 'This receipt code is unavailable.');
 }
 
-function createPostcardHandlers(db, limitTraffic, now = Date.now) {
+function createPostcardHandlers(db, limitTraffic, now = Date.now, fault = async () => {}) {
   const postcards = db.collection('postcards');
   const tracking = db.collection('postcardTracking');
   const projections = db.collection('postcardProjection');
   const receipts = db.collection('postcardReceipts');
   const feedbackTokens = db.collection('postcardFeedbackTokens');
+
+  const requests = db.collection('postcardRequestOutcomes');
+  const receiptOutcomes = db.collection('postcardReceiptOutcomes');
+  const feedbackOutcomes = db.collection('postcardFeedbackOutcomes');
+
+  // Test-only injectable fault boundaries. Production supplies no hook.
+  async function commit(operation, body) {
+    const result = await db.runTransaction(async tx => {
+      const value = await body(tx);
+      await fault(operation, 'before-commit');
+      return value;
+    });
+    await fault(operation, 'after-commit');
+    return result;
+  }
 
   async function readPair(tx, id) {
     const privateRef = postcards.doc(id);
@@ -67,13 +83,28 @@ function createPostcardHandlers(db, limitTraffic, now = Date.now) {
       requestDate: FieldValue.serverTimestamp(),
     };
 
-    const batch = db.batch();
-    batch.create(privateRef, data);
-    batch.create(publicRef, projectPostcard(data));
-    batch.create(projections.doc(privateRef.id), {publicId});
-    batch.create(receipts.doc(hashToken(receiptToken)), {postcardId: privateRef.id});
-    await batch.commit();
-    return {publicId};
+    const operationId = request.data.operationId;
+    const requestHash = operationId ? hashToken(operationId) : null;
+    const outcomeRef = requestHash ? requests.doc(requestHash) : null;
+    const digest = operationId ? fingerprint(operationId, input) : null;
+    return commit('submit', async tx => {
+      if (outcomeRef) {
+        const outcome = await tx.get(outcomeRef);
+        if (outcome.exists) {
+          if (outcome.get('deleted') === true || outcome.get('digest') !== digest) {
+            throw new HttpsError('failed-precondition', 'This request cannot be retried with different details.');
+          }
+          return {publicId: outcome.get('publicId')};
+        }
+        data.requestOutcomeHash = requestHash;
+        tx.create(outcomeRef, {digest, publicId});
+      }
+      tx.create(privateRef, data);
+      tx.create(publicRef, projectPostcard(data));
+      tx.create(projections.doc(privateRef.id), {publicId});
+      tx.create(receipts.doc(hashToken(receiptToken)), {postcardId: privateRef.id});
+      return {publicId};
+    });
   }
 
   async function confirmPostcard(request) {
@@ -83,7 +114,14 @@ function createPostcardHandlers(db, limitTraffic, now = Date.now) {
     const feedbackToken = newToken();
     const feedbackHash = hashToken(feedbackToken);
 
-    await db.runTransaction(async (tx) => {
+    const recover = request.data.recover === true;
+    const outcomeRef = receiptOutcomes.doc(receiptRef.id);
+    return commit('receipt', async tx => {
+      const outcome = recover ? await tx.get(outcomeRef) : null;
+      if (outcome?.exists) {
+        if (outcome.get('expiresAt').toMillis() <= now()) throw unavailableReceipt();
+        return {feedbackToken: outcome.get('feedbackToken')};
+      }
       const receipt = await tx.get(receiptRef);
       if (!receipt.exists) throw unavailableReceipt();
       const id = receipt.get('postcardId');
@@ -96,14 +134,14 @@ function createPostcardHandlers(db, limitTraffic, now = Date.now) {
         stage: 'received',
         receiptToken: FieldValue.delete(),
         feedbackTokenHash: feedbackHash,
+        ...(recover ? {receiptOutcomeHash: receiptRef.id} : {}),
       });
       tx.delete(receiptRef);
-      tx.create(feedbackTokens.doc(feedbackHash), {
-        postcardId: id,
-        expiresAt: Timestamp.fromMillis(now() + hourMs),
-      });
+      const expiresAt = Timestamp.fromMillis(now() + hourMs);
+      tx.create(feedbackTokens.doc(feedbackHash), {postcardId: id, expiresAt});
+      if (recover) tx.create(outcomeRef, {feedbackToken, expiresAt});
+      return {feedbackToken};
     });
-    return {feedbackToken};
   }
 
   async function submitPostcardFeedback(request) {
@@ -111,7 +149,17 @@ function createPostcardHandlers(db, limitTraffic, now = Date.now) {
     await limitTraffic('feedback', request, 60);
     const tokenHash = hashToken(token);
     const tokenRef = feedbackTokens.doc(tokenHash);
-    await db.runTransaction(async (tx) => {
+    const recover = request.data.recover === true;
+    const outcomeRef = feedbackOutcomes.doc(tokenHash);
+    const digest = fingerprint(token, feedback);
+    return commit('feedback', async tx => {
+      const outcome = recover ? await tx.get(outcomeRef) : null;
+      if (outcome?.exists) {
+        if (outcome.get('expiresAt').toMillis() <= now() || outcome.get('digest') !== digest) {
+          throw unavailableReceipt();
+        }
+        return {ok: true};
+      }
       const feedbackDoc = await tx.get(tokenRef);
       if (!feedbackDoc.exists || feedbackDoc.get('expiresAt').toMillis() <= now()) {
         throw unavailableReceipt();
@@ -120,10 +168,12 @@ function createPostcardHandlers(db, limitTraffic, now = Date.now) {
       if (pair?.data.status !== 'received' || pair.data.feedbackTokenHash !== tokenHash) {
         throw unavailableReceipt();
       }
-      writePair(tx, pair, {...feedback, feedbackTokenHash: FieldValue.delete()});
+      writePair(tx, pair, {...feedback, feedbackTokenHash: FieldValue.delete(),
+        ...(recover ? {feedbackOutcomeHash: tokenHash} : {})});
       tx.delete(tokenRef);
+      if (recover) tx.create(outcomeRef, {digest, expiresAt: Timestamp.fromMillis(now() + hourMs)});
+      return {ok: true};
     });
-    return {ok: true};
   }
 
   async function managePostcard(request) {
@@ -139,6 +189,9 @@ function createPostcardHandlers(db, limitTraffic, now = Date.now) {
       const updates = {...requestedUpdates};
 
       if (action === 'delete') {
+        if (data.requestOutcomeHash) tx.set(requests.doc(data.requestOutcomeHash), {deleted: true});
+        if (data.receiptOutcomeHash) tx.delete(receiptOutcomes.doc(data.receiptOutcomeHash));
+        if (data.feedbackOutcomeHash) tx.delete(feedbackOutcomes.doc(data.feedbackOutcomeHash));
         if (data.receiptToken) tx.delete(receipts.doc(hashToken(data.receiptToken)));
         if (data.feedbackTokenHash) tx.delete(feedbackTokens.doc(data.feedbackTokenHash));
         tx.delete(publicRef);

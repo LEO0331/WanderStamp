@@ -28,7 +28,8 @@ function boundedText(value, maxLength, {required = false} = {}) {
 
 function requestInput(data) {
   fields(data, ['name', 'address', 'topic', 'requestType', 'giftFromName',
-    'giftMessage', 'campaign']);
+    'giftMessage', 'campaign', 'operationId']);
+  if (data.operationId !== undefined) requireToken(data.operationId);
   const requestType = data.requestType ?? 'self';
   if (!['self', 'gift'].includes(requestType) ||
       !topics.has(data.topic) ||
@@ -55,12 +56,14 @@ function requireToken(token) {
 }
 
 function receiptInput(data) {
-  fields(data, ['token']);
+  fields(data, ['token', 'recover']);
+  if (data.recover !== undefined && typeof data.recover !== 'boolean') invalid();
   return requireToken(data.token);
 }
 
 function feedbackInput(data) {
-  fields(data, ['token', 'reaction', 'message', 'showOnWall']);
+  fields(data, ['token', 'reaction', 'message', 'showOnWall', 'recover']);
+  if (data.recover !== undefined && typeof data.recover !== 'boolean') invalid();
   if (!reactions.has(data.reaction) || typeof data.showOnWall !== 'boolean') invalid();
   return {
     token: requireToken(data.token),

@@ -15,9 +15,9 @@ void main() {
   });
 
   test('shared lifecycle fixtures match the server contract', () {
-    final fixture = jsonDecode(
-      File('contracts/postcard-lifecycle.json').readAsStringSync(),
-    ) as Map<String, dynamic>;
+    final fixture =
+        jsonDecode(File('contracts/postcard-lifecycle.json').readAsStringSync())
+            as Map<String, dynamic>;
     for (final state in fixture['states'] as List) {
       final stage = JourneyStage.values.byName(state['stage'] as String);
       expect(stage.status, state['status']);
@@ -33,7 +33,10 @@ void main() {
         legacy['expected'],
       );
     }
-    expect(RequestKind.values.map((kind) => kind.name), fixture['requestKinds']);
+    expect(
+      RequestKind.values.map((kind) => kind.name),
+      fixture['requestKinds'],
+    );
   });
 
   test('public decoder drops malformed fields and unconsented feedback', () {

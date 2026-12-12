@@ -82,9 +82,8 @@ class _AuthorizedDashboardState extends State<_AuthorizedDashboard> {
           }
           return ListView.builder(
             itemCount: snapshot.data!.length,
-            itemBuilder: (context, i) => AdminPostcardCard(
-              postcard: snapshot.data![i],
-            ),
+            itemBuilder: (context, i) =>
+                AdminPostcardCard(postcard: snapshot.data![i]),
           );
         },
       ),

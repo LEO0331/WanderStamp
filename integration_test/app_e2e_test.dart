@@ -66,6 +66,9 @@ void main() {
       () => mockFirebaseService.getPublicPostcards(),
     ).thenAnswer((_) => Stream.value(postcards));
     when(
+      () => mockFirebaseService.lookupPublicPostcards(any()),
+    ).thenAnswer((_) => Stream.value(postcards));
+    when(
       () => mockFirebaseService.addRequest(
         any(),
         any(),
@@ -74,6 +77,7 @@ void main() {
         giftFromName: any(named: 'giftFromName'),
         giftMessage: any(named: 'giftMessage'),
         campaign: any(named: 'campaign'),
+        operationId: any(named: 'operationId'),
       ),
     ).thenAnswer((_) async => 'request-id-1234');
     when(
@@ -154,6 +158,7 @@ void main() {
         giftFromName: any(named: 'giftFromName'),
         giftMessage: any(named: 'giftMessage'),
         campaign: any(named: 'campaign'),
+        operationId: any(named: 'operationId'),
       ),
     );
   });
@@ -194,6 +199,7 @@ void main() {
         giftFromName: null,
         giftMessage: null,
         campaign: null,
+        operationId: any(named: 'operationId'),
       ),
     ).called(1);
 

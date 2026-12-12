@@ -29,7 +29,7 @@ class TopicInsightsCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             const Text(
-              "Most requested themes right now",
+              "Most requested themes in loaded records",
               style: TextStyle(fontSize: 12, color: Colors.grey),
             ),
             const SizedBox(height: 12),

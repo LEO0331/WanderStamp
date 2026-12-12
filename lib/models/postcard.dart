@@ -15,7 +15,9 @@ enum JourneyStage {
 
   bool canAdvanceTo(JourneyStage target) =>
       this == target ||
-      (index < sent.index && target.index > index && target.index <= sent.index) ||
+      (index < sent.index &&
+          target.index > index &&
+          target.index <= sent.index) ||
       (this == sent && target == received);
 
   static JourneyStage decode(Object? status, Object? stage) {
@@ -33,8 +35,7 @@ enum RequestKind {
   self,
   gift;
 
-  static RequestKind decode(Object? value) =>
-      value == 'gift' ? gift : self;
+  static RequestKind decode(Object? value) => value == 'gift' ? gift : self;
 }
 
 // Explicit compatibility decoding: malformed optional fields are discarded,
@@ -141,8 +142,11 @@ final class PublicPostcard {
       sentDate: PostcardFields.date(data['sentDate']),
       lat: lat != null && lng != null ? (lat * 4).round() / 4 : null,
       lng: lat != null && lng != null ? (lng * 4).round() / 4 : null,
-      sentCity: city != null &&
-              !RegExp(r'^[+-]?\d+(?:\.\d+)?\s*,\s*[+-]?\d+(?:\.\d+)?$').hasMatch(city)
+      sentCity:
+          city != null &&
+              !RegExp(
+                r'^[+-]?\d+(?:\.\d+)?\s*,\s*[+-]?\d+(?:\.\d+)?$',
+              ).hasMatch(city)
           ? city
           : null,
       travelerNote: PostcardFields.text(data['travelerNote']),
