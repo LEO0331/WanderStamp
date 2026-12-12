@@ -87,11 +87,26 @@ void main() {
         find.text('Multiple matching codes. Use the full tracking ID.'),
         findsOneWidget,
       );
-      expect(find.text('W-AB12'), findsNWidgets(2));
+      final matchingCards = find.descendant(
+        of: find.byType(PostcardCard),
+        matching: find.text('W-AB12'),
+      );
+      expect(matchingCards, findsNWidgets(2));
+      expect(find.byType(PostcardCard), findsNWidgets(2));
       await tester.enterText(find.byType(TextField), 'second-AB12');
       await tester.pump();
-      expect(find.text('W-AB12'), findsOneWidget);
+      expect(matchingCards, findsOneWidget);
+      expect(find.byType(PostcardCard), findsOneWidget);
+      expect(
+        tester.widget<PostcardCard>(find.byType(PostcardCard)).postcard.id,
+        'second-AB12',
+      );
       expect(find.text('Topic: Second'), findsOneWidget);
+      expect(find.text('Topic: First'), findsNothing);
+      expect(
+        find.text('Multiple matching codes. Use the full tracking ID.'),
+        findsNothing,
+      );
     });
 
     testWidgets('should filter based on switch', (WidgetTester tester) async {
